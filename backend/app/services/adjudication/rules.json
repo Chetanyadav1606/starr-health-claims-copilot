@@ -1,0 +1,10 @@
+{
+  "version": "2026.12-base",
+  "claim_types": [
+    {"id": "cataract", "label": "Cataract surgery", "diagnosis_any": ["cataract"], "procedure_any": ["phaco", "cataract"], "sub_limit_clause": "4.3"},
+    {"id": "surgical", "label": "Inpatient surgical", "line_items_any": ["surgeon", "ot", "anaesthetist"]},
+    {"id": "medical", "label": "Inpatient medical", "default": true}
+  ],
+  "copay_rules": [],
+  "non_payable_tolerance_percent": 5
+}

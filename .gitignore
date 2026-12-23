@@ -1,0 +1,22 @@
+# secrets
+.env
+.env.*
+!.env.example
+# competition data & patient documents: never publish
+dataset/
+*.zip
+data/
+evals/results/
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# node
+node_modules/
+frontend/dist/
+# misc
+.DS_Store
+*.log
+# personal rehearsal notes
+docs/WALKTHROUGH.md

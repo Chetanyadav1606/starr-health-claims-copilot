@@ -1,0 +1,221 @@
+"""End-to-end through HTTP: contract, processing, permissions, decisions. OCR and the core are replaced by fakes; nothing else is."""
+import http.server
+import threading
+import time
+
+import pymupdf
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.services import decisions
+from app.services.soap.client import SoapError
+from app.workers import pipeline
+from test_extraction_and_fraud import bill, summary
+
+MEMBER = {"policy_number": "P-100", "plan": "FAMILY", "member_name": "Asha Iyer", "age": 40, "gender": "F", "date_of_birth": "1986-03-01",
+          "sum_insured": 500000, "first_policy_start_date": "2022-01-01"}
+
+
+def pdf(tag: str) -> bytes:
+    d = pymupdf.open(); d.new_page().insert_text((50, 50), tag); return d.tobytes(no_new_id=True)
+
+
+FILES = {"/bill.pdf": pdf("BILL"), "/summary.pdf": pdf("SUMMARY"), "/bad.pdf": pdf("BAD-TOTAL"), "/page.html": b"<html>no</html>"}
+
+
+@pytest.fixture(scope="module")
+def web():
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            b = FILES.get(self.path.split("?")[0])
+            self.send_response(200 if b else 404); self.end_headers(); self.wfile.write(b or b"")
+        def log_message(self, *a): pass
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{s.server_port}"
+    s.shutdown()
+
+
+@pytest.fixture(scope="module")
+def c():
+    def fake_ocr(path, limit=None):
+        with pymupdf.open(path) as d:
+            t = d[0].get_text()
+        return summary() if "SUMMARY" in t else bill(no="TST/2026/77777", pharmacy="4,100.00", total="99,999.00") if "BAD" in t else bill()
+
+    def fake_policy(number, cid=None):
+        if number == "NOPE":
+            raise SoapError("POLICY_NOT_FOUND", "x")
+        return dict(MEMBER)
+    mp = pytest.MonkeyPatch()
+    mp.setattr(pipeline, "ocr_file", fake_ocr)
+    mp.setattr(pipeline.soap, "get_policy", fake_policy)
+    sent = []
+
+    def fake_submit(cid, decision, amount, remarks, rid):
+        sent.append((cid, decision, amount, rid))
+        if len(sent) == 1:
+            raise SoapError("SYSTEM_BUSY", "x")
+        return {"ReferenceNumber": f"REF{len(sent)}", "Status": "ACCEPTED"}
+    mp.setattr(decisions.client, "submit_decision", fake_submit)
+    with TestClient(app) as client:
+        client.sent = sent
+        yield client
+    mp.undo()
+
+
+def wait(fn, ok, seconds=15):
+    end = time.time() + seconds
+    while time.time() < end:
+        r = fn()
+        if ok(r):
+            return r
+        time.sleep(0.05)
+    raise AssertionError(f"timed out: {r}")
+
+
+def login(c, who="tester"):
+    c.cookies.clear()
+    assert c.post("/api/auth/login", json={"username": who, "password": {"tester": "test-password-1", "boss": "test-password-2"}[who]}).status_code == 200
+
+
+def evaluate(c, cid, files, policy="P-100", network=True):
+    r = c.post("/api/eval/claims", json={"claim_id": cid, "policy_number": policy, "files": files, "network": network})
+    assert r.status_code == 200 and list(r.json()) == ["status_url"]
+    seen = c.get(r.json()["status_url"]).json()
+    assert set(seen) == {"status", "result"} and (seen["status"] == "ready") == (seen["result"] is not None)
+    return wait(lambda: c.get(r.json()["status_url"]).json(), lambda j: j["status"] in ("ready", "failed"))
+
+
+# ---- the contract, exactly ---------------------------------------------------------------------------------
+def test_contract_shape_without_login(c, web):
+    c.cookies.clear()
+    j = evaluate(c, "K-1", [f"{web}/bill.pdf?sig=1", f"{web}/summary.pdf"])
+    assert j == {"status": "ready", "result": {"decision": "approve", "payable_amount": 16400, "fraud_flags": [], "fields": {
+        "patient_name": "Asha Iyer", "admission_date": "2026-10-04", "discharge_date": "2026-10-07", "diagnosis": "Acute appendicitis", "total_billed": 16650}}}
+
+
+def test_status_url_format(c, web):
+    r = c.post("/api/eval/claims", json={"claim_id": "K-1", "policy_number": "P-100", "files": [f"{web}/bill.pdf?sig=2", f"{web}/summary.pdf"], "network": True})
+    assert r.json() == {"status_url": "/api/eval/claims/status/K-1"}
+    assert c.get("/api/eval/claims/status/K-1").json()["status"] == "ready"  # repeated request: not processed again
+
+
+def test_fraud_is_reported_as_query(c, web):
+    r = evaluate(c, "K-2", [f"{web}/bad.pdf", f"{web}/summary.pdf"])["result"]
+    assert r["decision"] == "query" and r["fraud_flags"] == ["total_mismatch"]
+
+
+def test_same_files_under_a_new_id_are_a_resubmission_but_a_shared_bill_is_a_duplicate(c, web):
+    assert evaluate(c, "K-3", [f"{web}/bill.pdf", f"{web}/summary.pdf"])["result"]["fraud_flags"] == []
+    assert evaluate(c, "K-4", [f"{web}/bill.pdf"])["result"]["fraud_flags"] == ["duplicate_bill"]
+
+
+@pytest.mark.parametrize("cid,files,policy,network", [("F-1", ["/missing.pdf"], "P-100", True), ("F-2", ["/page.html"], "P-100", True), ("F-3", ["/bill.pdf"], "NOPE", True), ("F-4", [], "P-100", True), ("F-5", ["/bill.pdf"], "P-100", False)])
+def test_failures_are_reported_not_invented(c, web, cid, files, policy, network):
+    assert evaluate(c, cid, [web + f for f in files], policy, network) == {"status": "failed", "result": None}
+
+
+def test_odd_ids_and_bad_input(c, web):
+    assert evaluate(c, "a b/ü", [f"{web}/summary.pdf", f"{web}/bill.pdf"])["status"] == "ready"
+    assert c.get("/api/eval/claims/status/unknown").status_code == 404
+    assert c.post("/api/eval/claims", json={"claim_id": "x"}).status_code == 422
+
+
+# ---- workbench ------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("path", ["/api/claims", "/api/claims/X", "/api/documents/1/pages/1.jpg", "/api/documents/1/original", "/api/audit", "/api/soap", "/api/dashboard", "/api/settings", "/api/claims/export.csv", "/api/policies"])
+def test_everything_else_needs_a_login(c, path):
+    c.cookies.clear()
+    assert c.get(path).status_code == 401
+
+
+def test_wrong_password_and_forged_token(c):
+    c.cookies.clear()
+    assert c.post("/api/auth/login", json={"username": "tester", "password": "nope"}).status_code == 401
+    assert c.get("/api/auth/me", headers={"Authorization": "Bearer eyJ1IjoiYm9zcyJ9.00"}).status_code == 401
+
+
+def upload(c, cid, *names):
+    r = c.post("/api/claims", data={"claim_id": cid, "policy_number": "P-100"}, files=[("files", (n.strip("/"), FILES[n], "application/pdf")) for n in names])
+    if r.status_code == 201:
+        wait(lambda: c.get(f"/api/claims/{cid}").json(), lambda j: j["status"] in ("ready", "failed"))
+    return r
+
+
+def test_upload_view_decide_submit_and_audit(c):
+    login(c)
+    assert upload(c, "U-1", "/bill.pdf", "/summary.pdf").status_code == 201
+    assert upload(c, "U-1", "/bill.pdf").status_code == 409 and upload(c, "U-X", "/page.html").status_code == 422 and upload(c, "EVAL-K-1", "/bill.pdf").status_code == 422
+    d = c.get("/api/claims/U-1").json()
+    assert d["recommendation"] == "approve" and d["fraud"] == [] and any(i["clause"] == "5.1" and i["applies"] for i in d["interpretations"])
+    assert c.get(f"/api/documents/{d['documents'][0]['id']}/pages/1.jpg").headers["content-type"] == "image/jpeg"
+    post = lambda **b: c.post("/api/claims/U-1/decision", json=b)  # noqa: E731
+    assert "reason" in post(action="reject").json()["detail"] and "between" in post(action="partial", amount=999999, reason="x" * 20).json()["detail"]
+    assert post(action="partial", amount=15000, reason="Agreed tariff with hospital").status_code == 200
+    s = wait(lambda: c.get("/api/claims/U-1").json()["decisions"][0], lambda x: x["soap_state"] == "failed")  # the core said BUSY to the end
+    assert s["is_override"] and s["soap_reference"] is None
+    c.post(f"/api/soap/submissions/{s['id']}/retry")
+    s2 = wait(lambda: c.get("/api/claims/U-1").json()["decisions"][0], lambda x: x["soap_state"] == "confirmed")
+    assert s2["soap_reference"] == "REF2" and c.sent[0][3] == c.sent[1][3]  # same RequestId on retry
+    assert post(action="approve").status_code == 422  # decided: officers cannot change it
+    acts = [h["action"] for h in c.get("/api/claims/U-1").json()["history"]]
+    assert {"claim_created", "extracted", "adjudicated", "override", "core_submission_failed", "core_submission_confirmed"} <= set(acts)
+
+
+def test_correction_keeps_the_original_and_recalculates(c):
+    login(c)
+    upload(c, "U-2", "/bad.pdf", "/summary.pdf")
+    r = c.post("/api/claims/U-2/correct", json={"field": "diagnosis", "value": "Cataract", "reason": "Misread stamp"})
+    assert r.status_code == 200
+    d = c.get("/api/claims/U-2").json()
+    f = d["extraction"]["fields"]["diagnosis"]
+    assert (f["value"], f["extracted_value"], f["origin"], d["claim_type"]) == ("Cataract", "Acute appendicitis", "officer", "cataract")
+    assert c.post("/api/claims/U-2/correct", json={"field": "admission_date", "value": "soon", "reason": "xxxxx"}).status_code == 422
+
+
+def test_fraud_review_search_bulk_and_export(c):
+    login(c)
+    f = c.get("/api/fraud").json()["items"][0]
+    assert c.post(f"/api/fraud/{f['id']}/verify", json={"verification": "confirmed", "note": "Checked with hospital"}).status_code == 200
+    assert c.get("/api/claims", params={"q": "asha", "sort": "-total_billed"}).json()["total"] >= 2
+    assert c.get("/api/claims", params={"q": "%"}).json()["total"] == 0  # wildcards are data, not patterns
+    assert c.get("/api/claims", params={"sort": "password"}).status_code == 422
+    assert c.post("/api/claims/bulk", json={"ids": ["U-1", "U-2"], "action": "reprocess"}).json()["skipped"] == ["U-1"]
+    assert c.get("/api/claims/export.csv").text.startswith("id,policy_number")
+
+
+def test_assistant_answers_only_from_records(c):
+    login(c)
+    wait(lambda: c.get("/api/claims/U-1").json(), lambda j: j["status"] == "ready")
+    ask = lambda q: c.post("/api/claims/U-1/assistant", json={"question": q}).json()  # noqa: E731
+    a = ask("How was the payable amount calculated?")
+    assert "₹16,400" in a["answer"] and any(s["kind"] == "document" for s in a["sources"]) and any(s["kind"] == "policy" for s in a["sources"])
+    assert "cannot answer" in ask("Tell me a joke about zebras")["answer"]
+    assert "ID card" in ask("Which documents are missing?")["answer"]
+
+
+def test_supervisor_only_settings_and_audit_tampering_is_detected(c):
+    login(c)
+    assert c.put("/api/settings", json={"host_cost_per_hour_inr": 5}).status_code == 403
+    login(c, "boss")
+    assert c.put("/api/settings", json={"host_cost_per_hour_inr": 5}).status_code == 200
+    assert c.get("/api/audit/verify").json()["intact"]
+    from sqlalchemy import text
+    from app.core.db import engine
+    with engine.begin() as e:
+        e.execute(text("UPDATE audit_events SET reason='edited' WHERE action='override'"))
+    assert c.get("/api/audit/verify").json()["intact"] is False
+
+
+def test_llm_guard():
+    from app.services.llm import grounded
+    assert grounded("Pay ₹16,400 [1]", "Payable ₹16,400.00 [1]") and not grounded("Pay ₹17,000", "Payable ₹16,400")
+
+
+def test_timestamps_read_back_as_utc_whatever_the_database_session_uses():
+    from datetime import datetime, timedelta, timezone
+    from app.models import UTCDateTime
+    ist = datetime(2026, 12, 23, 23, 0, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+    assert UTCDateTime().process_result_value(ist, None).isoformat() == "2026-12-23T17:30:00+00:00"
+    assert UTCDateTime().process_result_value(datetime(2026, 12, 23, 17, 30), None).isoformat() == "2026-12-23T17:30:00+00:00"

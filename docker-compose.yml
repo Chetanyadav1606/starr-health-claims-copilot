@@ -1,0 +1,30 @@
+# docker compose up -d --build
+# Needs .env (see .env.example) with STARR_SECRET_KEY, POSTGRES_PASSWORD and STARR_DOMAIN. Policy wordings are mounted, not baked in.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: starr, POSTGRES_DB: starr, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}" }
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U starr"], interval: 5s, retries: 12 }
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    env_file: .env
+    environment:
+      STARR_ENV: production
+      STARR_DATABASE_URL: "postgresql+psycopg://starr:${POSTGRES_PASSWORD}@db:5432/starr"
+      STARR_DATA_DIR: /srv/data
+      STARR_DATASET_DIR: /srv/dataset
+      STARR_POLICY_DIR: /srv/dataset/policies
+    volumes: [files:/srv/data, ./dataset:/srv/dataset:ro]
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    # Caddy obtains and renews the HTTPS certificate for the domain by itself
+    command: caddy reverse-proxy --from ${STARR_DOMAIN:-localhost} --to app:8000
+    volumes: [caddy:/data]
+    depends_on: [app]
+volumes: { pg: {}, files: {}, caddy: {} }

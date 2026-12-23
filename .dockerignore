@@ -1,0 +1,9 @@
+.git
+.env
+.venv
+dataset
+data
+**/node_modules
+**/dist
+**/__pycache__
+*.zip

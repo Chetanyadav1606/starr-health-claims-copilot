@@ -1,0 +1,86 @@
+# Starr Intelligence
+
+AI-powered claims operations. Reads scanned health insurance claims, applies the policy wording, calculates what is payable, flags suspicious bills, and hands an officer a recommendation in which every number can be traced to a page and a clause.
+
+```mermaid
+flowchart LR
+  A[Documents] --> B[OCR] --> C[Fields with source] --> D[Fraud checks] --> E[Rules engine]
+  P[Policy wordings] --> E
+  K[(Core system)] -- member record --> C
+  E --> O[Officer decides] --> K
+  E & O --> L[(Audit chain)]
+```
+
+- **Money is calculated by rules, never by a model.** `Decimal`, rounded per line, each step cites its clause.
+- **Every field points at its source.** Click a value and the page opens with the text highlighted.
+- **Documents stay on the host.** OCR runs inside the app. No external AI service is used.
+
+## Results on the 20 gold claims
+
+| Measure | Result |
+|---|---|
+| Decision and payable amount | 20 of 20 correct |
+| Fields | 99 of 100 correct |
+| Time per claim | median 12.7 s (4-core laptop, one worker) |
+
+These rules were developed while looking at the same documents, so expect lower numbers on hospital layouts not seen before. Details and the one miss: [evals/REPORT.md](evals/REPORT.md).
+
+## Run it locally
+
+Needs Python 3.12, Node 24 and the competition dataset extracted into `dataset/` (not included here).
+
+```bash
+python -m venv .venv
+.venv/Scripts/pip install -r backend/requirements.txt    # Linux and macOS: .venv/bin/pip
+cp .env.example .env                                     # then fill in the values
+cd frontend && npm ci && npm run build && cd ..
+cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --port 8000
+```
+
+In a second terminal, load the 60 claims (about 13 minutes to process), then open http://localhost:8000:
+
+```bash
+.venv/Scripts/python scripts/import_dataset.py
+```
+
+For a server with HTTPS and PostgreSQL, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Evaluation API
+
+No login, as the contract requires. Switch off with `STARR_EVAL_API_ENABLED=false`.
+
+```bash
+curl -X POST https://HOST/api/eval/claims -H "Content-Type: application/json" \
+  -d '{"claim_id":"X1","policy_number":"STH0000000","files":["https://example.com/bill.pdf"],"network":true}'
+# {"status_url":"/api/eval/claims/status/X1"}
+
+curl https://HOST/api/eval/claims/status/X1
+# {"status":"queued|processing|ready|failed","result":null or {...}}
+```
+
+`result` holds `decision` (approve, partial, reject, query), `payable_amount`, `fields` and `fraud_flags`. Repeating a request returns the same result; changing its files or policy number processes it again. With `network: false` nothing is downloaded, and files already held for that claim are used.
+
+The officer API is documented at `/api/docs` on a running server.
+
+## Tests
+
+| Command | Checks |
+|---|---|
+| `cd backend && pytest` | Rules, parser, fraud, SOAP client, API. Set `STARR_TEST_DATABASE_URL` to use PostgreSQL |
+| `python scripts/run_evaluation.py` | Gold comparison of processed claims |
+| `python scripts/contract_check.py URL --files FILES_URL --claims CLM001` | Evaluation contract on a running server |
+| `cd frontend && node ui-check.mjs` | Every screen, dark, light and phone |
+| `cd frontend && node flow-check.mjs URL FOLDER POLICY` | Officer journey. Sends one real decision to the configured core |
+
+## Known limits
+
+- The M7 change request is not built: it waits for the official text.
+- Hindi is not read. The dataset contains none, and no claim of support is made.
+- Prescription handwriting is shown to officers but not used in decisions.
+- The limit between "approve" and "partial" for small non-payable items (5%) is inferred from the gold set.
+- Duplicate bills are found only among claims this server has already processed.
+- The evaluation endpoint has size and queue limits but no per-client rate limit.
+
+## Documents
+
+[Architecture](docs/ARCHITECTURE.md) · [Dataset](docs/DATASET_ANALYSIS.md) · [Policies](docs/POLICY_ANALYSIS.md) · [SOAP](docs/SOAP_API.md) · [Pilot plan](docs/ROLLOUT_PLAN.md) · [Risks](docs/RISK_REGISTER.md) · [Deployment](docs/DEPLOYMENT.md) · [Status](PROJECT_STATUS.md)

@@ -1,0 +1,67 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+:root, [data-theme="dark"] {
+  --bg: #080D19; --panel: #101827; --raised: #172235; --hover: #1C2A41;
+  --line: #22304A; --line-strong: #34466A;
+  --ink: #E8EDF7; --ink-2: #A9B6CE; --ink-3: #7F8EAA;
+  --blue: #4C8DFF; --blue-ink: #8DB6FF; --blue-fill: #2F6FE4; --cyan: #36D9E8; --violet: #A88FFF;
+  --ok: #3CCB8C; --warn: #F2B544; --bad: #FF6B73; --neutral: #64748F;
+  --mark: rgba(54, 217, 232, .22); --shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 8px 24px -12px rgba(0,0,0,.6);
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #EEF2F8; --panel: #FFFFFF; --raised: #F5F8FC; --hover: #E8EEF8;
+  --line: #D8E0EC; --line-strong: #B4C1D6;
+  --ink: #0E1A2E; --ink-2: #43536D; --ink-3: #5F6F8A;
+  --blue: #2F6FE4; --blue-ink: #1D56BF; --blue-fill: #2F6FE4; --cyan: #0A7C89; --violet: #6843D6;
+  --ok: #0C7D50; --warn: #8F5B00; --bad: #C62E3A; --neutral: #8494AE;
+  --mark: rgba(47, 111, 228, .18); --shadow: 0 1px 2px rgba(14,26,46,.05), 0 8px 20px -14px rgba(14,26,46,.25);
+  color-scheme: light;
+}
+@theme inline {
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --color-bg: var(--bg); --color-panel: var(--panel); --color-raised: var(--raised); --color-hover: var(--hover);
+  --color-line: var(--line); --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-ink-3: var(--ink-3);
+  --color-blue: var(--blue); --color-blue-ink: var(--blue-ink); --color-blue-fill: var(--blue-fill); --color-cyan: var(--cyan); --color-violet: var(--violet);
+  --color-ok: var(--ok); --color-warn: var(--warn); --color-bad: var(--bad); --color-neutral: var(--neutral);
+}
+@layer base {
+  html, body, #root { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  button, a, summary, select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .5; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+  h1 { font-size: 1.375rem; font-weight: 600; letter-spacing: -.015em; text-wrap: balance; }
+  h2 { font-size: .9375rem; font-weight: 600; letter-spacing: -.005em; }
+  * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  dialog::backdrop { background: rgba(4, 8, 16, .62); }
+}
+@layer components {
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+  .num { font-variant-numeric: tabular-nums; }
+  .input { height: 34px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line-strong); background: var(--raised); color: var(--ink); font-size: 13px; min-width: 0; }
+  textarea.input { height: auto; padding: 8px 10px; }
+  .input::placeholder { color: var(--ink-3); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 7px; font-size: 13px; font-weight: 500; white-space: nowrap; border: 1px solid var(--line-strong); background: var(--raised); color: var(--ink); transition: background .12s, border-color .12s; }
+  .btn:hover:not(:disabled) { background: var(--hover); }
+  .btn-primary { background: var(--blue-fill); border-color: transparent; color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--blue-fill) 86%, #fff); }
+  .btn-sm { height: 28px; padding: 0 9px; font-size: 12px; }
+  .btn-ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tbl th { text-align: left; font-weight: 500; font-size: 12px; color: var(--ink-3); padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .tbl td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .tbl td.num { white-space: nowrap; }
+  .tbl tr:last-child td { border-bottom: 0; }
+  .tbl tbody tr.link { cursor: pointer; }
+  .tbl tbody tr.link:hover { background: var(--hover); }
+  .skel { border-radius: 6px; background: var(--raised); animation: pulse 1.4s ease-in-out infinite; }
+}
+@keyframes pulse { 50% { opacity: .5; } }
+@keyframes locate { 0% { transform: scale(1.25); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.locate { animation: locate .22s ease-out; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

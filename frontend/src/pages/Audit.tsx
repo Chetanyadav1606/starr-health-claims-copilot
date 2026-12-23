@@ -1,0 +1,18 @@
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { Link2 } from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Empty, Load, Page, Pager, Select, Tag, useToast } from '../components/ui'
+import { api, qs } from '../lib/api'
+import { when, words } from '../lib/format'
+const ORIGIN: Record<string, [string, any]> = { extracted: ['Read from document', 'info'], deterministic: ['Rules engine', 'neutral'], ai: ['Assistant', 'violet'], officer: ['Officer', 'ok'], system: ['System', 'neutral'] }
+export default function Audit() {
+  const [f, setF] = useState({ claim_id: '', action: '', origin: '' }), [page, setPage] = useState(1), [open, setOpen] = useState<number | null>(null), toast = useToast()
+  const set = (o: any) => { setF({ ...f, ...o }); setPage(1) }
+  const q = useQuery({ queryKey: ['audit', f, page], queryFn: () => api('/audit' + qs({ ...f, page })), placeholderData: keepPreviousData })
+  const v = useMutation({ mutationFn: () => api('/audit/verify'), onSuccess: r => toast(r.intact ? `All ${r.checked} records are intact` : `The chain breaks at record ${r.broken_at}`, !r.intact), onError: e => toast(e.message, true) })
+  return <Page title="Audit trail" sub="Append-only. Each record holds the hash of the one before it, so a changed or deleted record can be detected." actions={<button className="btn" onClick={() => v.mutate()} disabled={v.isPending}><Link2 size={14} />Verify records</button>}>
+    <div className="card overflow-hidden"><div className="flex flex-wrap gap-2 border-b border-line p-3"><input className="input w-48" placeholder="Claim ID" aria-label="Claim ID" value={f.claim_id} onChange={e => set({ claim_id: e.target.value })} /><Select label="Action" value={f.action} onChange={a => set({ action: a })} options={[['', 'All actions'], ...(q.data?.actions ?? []).map((a: string) => [a, words(a)] as [string, string])]} /><Select label="Origin" value={f.origin} onChange={o => set({ origin: o })} options={[['', 'Any origin'], ...Object.entries(ORIGIN).map(([k, [t]]) => [k, t] as [string, string])]} /></div>
+      <Load q={q}>{(d: any) => <>{d.items.length ? <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Time</th><th>Action</th><th>Claim</th><th>By</th><th>Origin</th><th>Reason</th></tr></thead><tbody>{d.items.map((e: any) => <Fragment key={e.id}><tr className="link" onClick={() => setOpen(open === e.id ? null : e.id)}><td className="num whitespace-nowrap">{when(e.at)}</td><td><button className="text-left font-medium" aria-expanded={open === e.id}>{words(e.action)}</button></td><td>{e.claim_id ? <Link className="text-blue-ink hover:underline" to={`/claims/${e.claim_id}`} onClick={x => x.stopPropagation()}>{e.claim_id}</Link> : '–'}</td><td>{e.actor}</td><td><Tag tone={ORIGIN[e.origin]?.[1]}>{ORIGIN[e.origin]?.[0] ?? e.origin}</Tag></td><td className="max-w-sm text-ink-2">{e.reason ?? '–'}</td></tr>
+        {open === e.id && <tr><td colSpan={6} className="bg-raised"><div className="grid gap-3 md:grid-cols-2">{e.old && <div><p className="mb-1 text-ink-2">Before</p><pre className="overflow-auto whitespace-pre-wrap font-mono text-xs">{JSON.stringify(e.old, null, 2)}</pre></div>}<div><p className="mb-1 text-ink-2">Recorded value</p><pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-xs">{JSON.stringify(e.new, null, 2)}</pre></div></div><p className="mt-2 break-all font-mono text-[11px] text-ink-3">{e.hash}</p></td></tr>}</Fragment>)}</tbody></table></div> : <Empty title="No records match" />}<Pager page={page} size={40} total={d.total} onPage={setPage} /></>}</Load></div></Page>
+}

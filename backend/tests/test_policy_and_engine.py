@@ -1,0 +1,158 @@
+from datetime import date
+from decimal import Decimal as D
+
+import pytest
+
+from app.services.adjudication.engine import ClaimInput, Member, adjudicate, inr, load_rules
+from app.services.policy.catalog import PolicyParseError, get_catalog, load_plan, search_clauses
+
+CAT = get_catalog()
+
+
+def member(plan="FAMILY", si=500000, start=date(2022, 1, 1), dob=date(1985, 1, 1)):
+    return Member(plan, "Test Person", dob, None, D(si), start)
+
+
+def claim(items, rate=4000, days=2, diagnosis="Dengue fever", adm=date(2026, 10, 10), **kw):
+    lines = [{"name": n, "category": c, "amount": D(a)} for n, c, a in items]
+    return ClaimInput(diagnosis=diagnosis, procedure=kw.pop("procedure", None), admission=adm, discharge=kw.pop("discharge", date(2026, 10, 12)),
+                      room_type=kw.pop("room_type", "normal"), room_rate=D(rate) if rate else None, room_days=days,
+                      total_billed=sum((i["amount"] for i in lines), D(0)), items=lines, **kw)
+
+
+def run(c, m, rules=None):
+    return adjudicate(c, m, CAT[m.plan], rules)
+
+
+ROOM = ("room rent", "room_rent", 8000)
+PH = ("pharmacy", "pharmacy", 10000)
+
+
+# ---- parameters come from the wording ----------------------------------------------------------------
+def test_limits_are_read_from_wording():
+    assert CAT["SMART"].room_limit == {"basis": "pct_sum_insured", "normal": D(1), "icu": D(2)}
+    assert (CAT["FAMILY"].room_limit["normal"], CAT["SENIOR"].room_limit["icu"]) == (D(6000), D(10000))
+    assert [CAT[p].cataract_limit for p in ("SMART", "FAMILY", "SENIOR")] == [40000, 35000, 30000]
+    assert (CAT["SMART"].copay_percent, CAT["SMART"].copay_min_age) == (10, 61)
+    assert (CAT["SENIOR"].copay_percent, CAT["SENIOR"].copay_min_age, CAT["FAMILY"].copay_percent) == (20, None, 0)
+    assert len(CAT["SMART"].non_payable) == 8
+
+
+def test_cross_reference_does_not_split_a_clause():
+    assert "limit in 4.1, room rent is paid up to the limit" in CAT["SMART"].clauses["4.2"].text
+    assert CAT["SMART"].clauses["7.2"].text == "The company may seek further documents."
+
+
+def test_unreadable_wording_fails_loudly(tmp_path):
+    import pymupdf
+    d = pymupdf.open(); d.new_page().insert_text((50, 50), "Some other document"); d.save(tmp_path / "x.pdf")
+    with pytest.raises(PolicyParseError):
+        load_plan("X", tmp_path / "x.pdf")
+
+
+def test_search_finds_clause_with_page():
+    hit = search_clauses("cataract sub-limit", "SMART")[0]
+    assert hit["clause"] in ("4.3", "3.2") and hit["page"] == 1 and hit["boxes"]
+
+
+# ---- rules ---------------------------------------------------------------------------------------------
+def test_within_limits_is_approved_in_full():
+    r = run(claim([ROOM, PH]), member())
+    assert (r["decision"], r["payable_amount"], r["steps"], r["clauses"]) == ("approve", 18000, [], [])
+
+
+def test_room_cap_and_proportionate_deduction_round_per_line():
+    # 10,800/day against 6,000: ratio 0.5556. 3200 -> 1778 and 4800 -> 2667 (rounded line by line)
+    r = run(claim([("room rent", "room_rent", 43200), ("nursing charges", "nursing", 3200), ("doctor visit charges", "doctor_visit", 4800), PH], 10800, 4), member())
+    assert [ln["allowed"] for ln in r["lines"]] == [24000, 1778, 2667, 10000]
+    assert (r["decision"], r["payable_amount"], r["clauses"]) == ("partial", 38445, ["4.1", "4.2"])
+
+
+def test_unreduced_heads_stay_whole():
+    items = [("room rent", "room_rent", 20000)] + [(k, k, 1000) for k in ("pharmacy", "implants", "consumables", "diagnostics", "surgeon", "ot", "anaesthetist")]
+    r = run(claim(items, 10000, 2), member())
+    assert {ln["name"]: int(ln["allowed"]) for ln in r["lines"][1:]} == dict(pharmacy=1000, implants=1000, consumables=1000, diagnostics=1000, surgeon=600, ot=600, anaesthetist=600)
+
+
+def test_smart_room_limit_uses_sum_insured_and_icu_doubles():
+    assert run(claim([("room rent", "room_rent", 12000)], 6000, 2), member("SMART"))["room"]["limit_per_day"] == 5000
+    r = run(claim([("room rent", "room_rent", 12000)], 6000, 2, room_type="icu"), member("SMART"))
+    assert r["room"]["limit_per_day"] == 10000 and r["decision"] == "approve"
+
+
+def test_rent_exactly_at_limit_is_not_reduced():
+    assert run(claim([("room rent", "room_rent", 12000)], 6000, 2), member())["steps"] == []
+
+
+def test_cataract_cap_then_copay():
+    c = claim([ROOM, ("surgeon fees", "surgeon", 40000), ("implants", "implants", 30000)], diagnosis="Cataract")
+    r = run(c, member("SENIOR"))
+    assert r["payable_amount"] == 24000 and [s["code"] for s in r["steps"]] == ["sub_limit", "copay"] and r["clauses"] == ["4.3", "6.1"]
+
+
+@pytest.mark.parametrize("dob,expected", [(date(1965, 10, 10), 16200), (date(1965, 10, 11), 18000)])
+def test_smart_copay_starts_on_61st_birthday(dob, expected):
+    assert run(claim([ROOM, PH]), member("SMART", dob=dob))["payable_amount"] == expected
+
+
+@pytest.mark.parametrize("adm,decision", [(date(2026, 10, 30), "reject"), (date(2026, 10, 31), "approve")])
+def test_initial_waiting_period_boundary(adm, decision):
+    r = run(claim([ROOM, PH], adm=adm, discharge=date(2026, 11, 2)), member(start=date(2026, 10, 1)))
+    assert r["decision"] == decision and (r["clauses"] == ["3.1"]) == (decision == "reject")
+
+
+def test_accident_is_exempt_from_initial_wait_but_reviewed():
+    r = run(claim([ROOM, PH], diagnosis="Fracture of radius"), member(start=date(2026, 10, 1)))
+    assert r["decision"] == "approve" and r["needs_review"]
+
+
+@pytest.mark.parametrize("dx", ["Cataract", "Inguinal hernia", "Kidney stones", "Hysterectomy", "Renal calculus"])
+def test_specific_waiting_period(dx):
+    assert run(claim([ROOM, PH], diagnosis=dx), member(start=date(2024, 10, 11)))["decision"] == "reject"
+    assert run(claim([ROOM, PH], diagnosis=dx), member(start=date(2024, 10, 10)))["decision"] != "reject"
+
+
+def test_incidental_non_payables_still_approve_but_large_ones_do_not():
+    assert run(claim([PH, ("gloves", "non_payable", 200)]), member())["decision"] == "approve"
+    r = run(claim([PH, ("toiletries", "non_payable", 1500)]), member())
+    assert (r["decision"], r["payable_amount"], r["clauses"]) == ("partial", 10000, ["5.1"])
+
+
+def test_sum_insured_caps_before_copay():
+    r = run(claim([("surgeon fees", "surgeon", 400000)]), member("SENIOR", si=300000))
+    assert r["payable_amount"] == 240000 and "1.3" in r["clauses"]
+
+
+def test_unknown_item_is_never_deducted_and_goes_to_review():
+    r = run(claim([PH, ("ward sundries", "unknown", 900)]), member())
+    assert r["payable_amount"] == 10900 and r["needs_review"]
+
+
+def test_fraud_flag_turns_into_query_and_keeps_the_calculation():
+    r = run(claim([ROOM, PH], fraud_flags=["total_mismatch"]), member())
+    assert (r["decision"], r["payable_amount"], r["investigation_clause"]) == ("query", 18000, "7.4")
+
+
+def test_missing_admission_date_is_a_query_not_a_guess():
+    assert run(claim([ROOM, PH], adm=None), member())["decision"] == "query"
+
+
+def test_deductions_reconcile_to_the_rupee():
+    r = run(claim([("room rent", "room_rent", 30001), ("nursing charges", "nursing", 3333), PH, ("gloves", "non_payable", 777)], 15000, 2, diagnosis="Cataract"), member("SENIOR"))
+    s = r["summary"]
+    parts = sum(s[k] for k in ("non_payable", "room_rent_deduction", "proportionate_deduction", "sub_limit_deduction", "sum_insured_deduction", "copay_deduction"))
+    assert s["line_item_total"] - parts == s["final_payable"] == r["payable_amount"]
+
+
+# ---- change-request hook: claim types and co-pay rules are data --------------------------------------------
+def test_new_claim_type_and_copay_rule_need_no_code():
+    """Synthetic rule. It only proves the extension point; the official change request is not implemented yet."""
+    rules = {**load_rules(), "claim_types": [{"id": "synthetic", "label": "Synthetic", "diagnosis_any": ["malaria"]}] + load_rules()["claim_types"],
+             "copay_rules": [{"claim_types": ["synthetic"], "plans": ["FAMILY"], "percent": 15, "mode": "replace", "clause": "CR-1", "reason": "synthetic"}]}
+    r = run(claim([ROOM, PH], diagnosis="Malaria"), member(), rules)
+    assert (r["claim_type"], r["payable_amount"], r["clauses"]) == ("synthetic", 15300, ["CR-1"])
+    assert run(claim([ROOM, PH]), member(), rules)["payable_amount"] == 18000
+
+
+def test_indian_grouping():
+    assert [inr(x) for x in (0, 999, 1000, 123456, 12345678)] == ["₹0", "₹999", "₹1,000", "₹1,23,456", "₹1,23,45,678"]
