@@ -1,6 +1,5 @@
 """Policy interpretations for a claim: which clause applies, its exact wording, what it means here."""
 from ..adjudication.engine import inr
-from .. import llm
 from .catalog import get_catalog
 
 
@@ -8,7 +7,8 @@ def interpretations(x: dict, adj: dict, member: dict) -> list[dict]:
     plan = get_catalog()[member["plan"]]
     s, room, f = adj["summary"], adj["room"], x["fields"]
     conf = lambda *keys: round(min([f[k]["confidence"] for k in keys if k in f] or [0]), 2)  # noqa: E731
-    out = []
+    out, ai = [], adj.get("ai_review") or {}
+    readings = {r["clause"]: r for r in ai.get("readings", []) if "answer" in r}
 
     def add(clause, applies, text, confidence, review=False, source="rules engine"):
         out.append({**plan.cite(clause), "applies": applies, "interpretation": text, "confidence": confidence,
@@ -22,6 +22,10 @@ def interpretations(x: dict, adj: dict, member: dict) -> list[dict]:
             f"The {label} does not block this claim (policy started {member['first_policy_start_date']}, "
             f"admission {f['admission_date']['value'] if 'admission_date' in f else 'unknown'}, diagnosis {f['diagnosis']['value'] if 'diagnosis' in f else 'unknown'}).",
             conf("admission_date", "diagnosis"), bool(note))
+    excluded = bool(waiting and waiting["clause"] == "5.2")
+    if excluded or "5.2" in readings:
+        add("5.2", excluded, f"{waiting['title']}: {waiting['calculation']}. Nothing is payable." if excluded else
+            "The diagnosis and procedure do not match an exclusion.", conf("diagnosis"), excluded)
     if room["rate"]:
         add("4.1", room["over_limit"], f"Room charged at {inr(room['rate'])}/day against a limit of {room['limit_text']}. "
             + (f"Rent above the limit is not paid: {inr(s['room_rent_deduction'])} deducted." if room["over_limit"] else "Within the limit."), conf("room"))
@@ -37,7 +41,7 @@ def interpretations(x: dict, adj: dict, member: dict) -> list[dict]:
             round(min(i["match"] for i in x["line_items"] if i["category"] == "non_payable"), 2))
     for ln in adj["lines"]:
         if ln["rule"] == "unrecognised_item":
-            hint = llm.interpret_item(ln["name"], plan.clauses["5.1"].text)
+            hint = ai.get("items", {}).get(ln["name"])
             txt = f"“{ln['name']}” ({inr(ln['original'])}) is not named anywhere in the policy. No deduction was made."
             if hint:
                 txt += (f" Model suggestion: could be read as “{hint['matched_term']}”." if hint["suggests_non_payable"]
@@ -47,4 +51,9 @@ def interpretations(x: dict, adj: dict, member: dict) -> list[dict]:
         f"No co-payment is due (age at admission {adj['age_at_admission']})."), 1.0)
     if adj.get("investigation_clause"):
         add("7.4", True, "The documents contain an inconsistency, so the claim goes to an officer. The payable amount shown is what the rules give if the documents are accepted.", 1.0, True)
+    for i in out:
+        r = readings.get(i["clause"])
+        if r and r["status"] == "read" and i["clause"] in ("3.1", "3.2", "5.2"):
+            i["model"] = {"name": ai["model"], "question": r["question"], "answer": r["answer"], "quote": r["quote"], "why": r["why"], "agrees": r["agrees"]}
+            i["needs_review"] = i["needs_review"] or r["agrees"] is False
     return out

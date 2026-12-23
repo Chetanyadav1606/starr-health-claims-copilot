@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 (2026-12-24)
+
+- Every page is classified, so one file may hold several documents, and a bill may run over several pages.
+- Language model as second reader of clauses 3.1, 3.2 and 5.2, with a verified quote. It runs on our host and never changes an amount.
+- Public access from a normal computer without a server or domain (`start-public.cmd`).
+- Test that every route except the contract, health and login needs a login.
+- Docker Compose installs the model. The evaluation report measures its agreement with the rules.
+
 ## 1.0.0 (2026-12-23)
 
 - Evaluation contract, document pipeline, rules engine for three plans, four fraud checks.

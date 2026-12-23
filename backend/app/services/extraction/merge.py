@@ -48,7 +48,8 @@ def same_page(a: ParsedDoc, b: ParsedDoc) -> bool:
 
 
 def merge(docs: list[tuple[int, str, ParsedDoc]], member: dict | None = None) -> dict:
-    """docs: (document id, filename, parsed). Returns the claim's extraction record."""
+    """docs: (document id, filename, parsed). A file holding several documents appears once per document.
+    Returns the claim's extraction record."""
     duplicates, unique, altered = {}, [], []
     for did, fname, d in docs:
         twin = next((u for u in unique if same_page(u[2], d)), None)
@@ -58,6 +59,9 @@ def merge(docs: list[tuple[int, str, ParsedDoc]], member: dict | None = None) ->
         duplicates[did] = twin[0]
         if d.doc_type == BILL and sorted(i["amount"] for i in d.line_items) != sorted(i["amount"] for i in twin[2].line_items):
             altered.append(f"{twin[1]} and {fname} carry the same bill number but different charges; only {twin[1]} was counted.")
+
+    kept = {did for did, _, _ in unique}
+    duplicates = {did: first for did, first in duplicates.items() if did not in kept}  # a file is a repeat only if all of it is
 
     readings: dict[str, list[dict]] = {}
     for did, fname, d in unique:

@@ -156,3 +156,63 @@ def test_new_claim_type_and_copay_rule_need_no_code():
 
 def test_indian_grouping():
     assert [inr(x) for x in (0, 999, 1000, 123456, 12345678)] == ["₹0", "₹999", "₹1,000", "₹1,23,456", "₹1,23,45,678"]
+
+
+# ---- language model as second reader ---------------------------------------------------------------------
+@pytest.mark.parametrize("reply,status,agrees", [
+    ('{"answer":"yes","quote":"Treatment of cataract, inguinal hernia","why":"x"}', "read", True),
+    ('{"answer":"no","quote":"Treatment of cataract, inguinal hernia","why":"x"}', "read", False),
+    ('{"answer":"unclear","quote":"Treatment of cataract, inguinal hernia","why":"x"}', "read", None),
+    ('{"answer":"yes","quote":"Cataract is never covered by this policy","why":"x"}', "quote_rejected", None),
+    ('{"answer":"yes","quote":"","why":"x"}', "quote_rejected", None),
+    ("not json", "no_answer", None), ("[]", "no_answer", None)])
+def test_model_reading_needs_a_real_quote_and_is_compared_with_the_rules(monkeypatch, reply, status, agrees):
+    from app.services.policy import reader
+    reader._cached.cache_clear()
+    monkeypatch.setattr(reader.llm, "chat", lambda *a, **k: reply)
+    r = reader.read_clause("3.2", CAT["SMART"].clauses["3.2"].text, "Diagnosis: Cataract.", True)
+    assert (r["status"], r["agrees"]) == (status, agrees)
+
+
+def test_model_reading_is_advice_only():
+    """The engine takes no model input at all, and a disagreement asks for review without touching the amount."""
+    from app.services.adjudication.engine import jsonable
+    from app.services.policy.interpret import interpretations
+    m = member()
+    adj = jsonable(run(claim([ROOM, PH]), m))
+    x = {"fields": {"diagnosis": {"value": "Dengue fever", "confidence": .9}, "admission_date": {"value": "2026-10-10", "confidence": .9}}, "line_items": []}
+    adj["ai_review"] = {"model": "m", "items": {}, "readings": [{"clause": "3.2", "status": "read", "question": "?", "answer": "yes", "quote": "q", "why": "w", "agrees": False}]}
+    before = adj["payable_amount"]
+    i = next(i for i in interpretations(x, adj, {"plan": "FAMILY", "first_policy_start_date": "2022-01-01"}) if i["clause"] == "3.2")
+    assert i["needs_review"] and i["applies"] is False and i["model"]["agrees"] is False and adj["payable_amount"] == before
+
+
+def test_unreachable_model_is_an_error_and_is_not_remembered(monkeypatch):
+    from app.services.policy import reader
+    reader._cached.cache_clear()
+    text = CAT["SMART"].clauses["3.2"].text
+    monkeypatch.setattr(reader.llm, "chat", lambda *a, **k: None)
+    with pytest.raises(ConnectionError):
+        reader.read_clause("3.2", text, "Diagnosis: Cataract.", True)
+    monkeypatch.setattr(reader.llm, "chat", lambda *a, **k: '{"answer":"yes","quote":"Treatment of cataract"}')
+    assert reader.read_clause("3.2", text, "Diagnosis: Cataract.", True)["agrees"]
+
+
+def test_rules_view_answers_the_medical_question_without_dates():
+    from app.services.policy.reader import rules_view
+    x = lambda d, p="": {"fields": {"diagnosis": {"value": d}, "procedure": {"value": p}}}  # noqa: E731
+    assert [rules_view(CAT["SMART"], x("Kidney stones"), c) for c in ("3.1", "3.2", "5.2")] == [False, True, False]
+    assert [rules_view(CAT["SMART"], x("Fracture of radius"), c) for c in ("3.1", "3.2", "5.2")] == [True, False, False]
+    assert rules_view(CAT["SMART"], x("Deviated nose", "Cosmetic rhinoplasty"), "5.2")
+
+
+def test_a_disagreement_must_survive_a_second_question(monkeypatch):
+    from app.services.policy import reader
+    text = CAT["SMART"].clauses["5.2"].text
+    say = lambda a: '{"answer":"%s","quote":"Cosmetic treatment, self-inflicted injury","why":"w"}' % a  # noqa: E731
+    for second, answer, agrees in (("no", "unclear", None), ("yes", "yes", False)):
+        reader._cached.cache_clear()
+        replies = iter([say("yes"), say(second)])
+        monkeypatch.setattr(reader.llm, "chat", lambda *a, **k: next(replies))
+        r = reader.read_clause("5.2", text, "Diagnosis: Cataract.", False)
+        assert (r["answer"], r["agrees"]) == (answer, agrees)

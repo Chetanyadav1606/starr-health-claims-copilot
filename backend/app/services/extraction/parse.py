@@ -42,6 +42,7 @@ class ParsedDoc:
     line_items: list[dict] = field(default_factory=list)
     unparsed_rows: list[dict] = field(default_factory=list)
     medicines: list[Value] = field(default_factory=list)
+    pages: list[int] = field(default_factory=list)
 
 
 # ---- classification ------------------------------------------------------------------------------
@@ -180,9 +181,10 @@ def parse_room(text: str) -> dict | None:
             "rate": rate, "days": int(m[3]) if m[3] else None}
 
 
-def parse_bill_table(page: PageOCR) -> tuple[list[dict], Value | None, list[dict]]:
+def parse_bill_table(page: PageOCR, continued=False) -> tuple[list[dict], Value | None, list[dict]]:
+    """continued: the charges table started on an earlier page, so a page without a table heading is all charges."""
     items, total, unparsed = [], None, []
-    in_table = False
+    in_table = continued and not any("particulars" in squash(l.text) for l in page.lines)
     for row in rows(page):
         joined = squash(" ".join(l.text for l in row))
         if "particulars" in joined or "amountrs" in joined:
@@ -269,9 +271,34 @@ def respace(s: str) -> str:
     return " ".join(out).strip()
 
 
+def _has_total(page: PageOCR) -> bool:
+    return any(squash(r[0].text) in ("total", "grandtotal", "totalamount", "netamount") for r in rows(page))
+
+
+def split_file(pages: list[PageOCR]) -> list[list[PageOCR]]:
+    """One uploaded file may hold several documents. Classify every page and start a new document where the type
+    changes. A page that cannot be classified continues the one before it, and so does a bill page until the total is reached."""
+    groups: list[tuple[str, list[PageOCR]]] = []
+    for page in pages:
+        dtype, _, sub = classify([page])
+        kind = sub if dtype == OTHER else dtype
+        if groups:
+            last, prev = groups[-1]
+            unfinished_bill = last == BILL and kind == BILL and not any(map(_has_total, prev))
+            if kind in ("unclassified", "unreadable") or unfinished_bill:
+                prev.append(page)
+                continue
+        groups.append((kind, [page]))
+    return [g for _, g in groups]
+
+
+def parse_file(pages: list[PageOCR]) -> list[ParsedDoc]:
+    return [parse_document(g) for g in split_file(pages)] or [parse_document(pages)]
+
+
 def parse_document(pages: list[PageOCR]) -> ParsedDoc:
     dtype, conf, sub = classify(pages)
-    doc = ParsedDoc(dtype, conf, sub)
+    doc = ParsedDoc(dtype, conf, sub, pages=[p.page for p in pages])
     f = doc.fields
 
     def put(key, value, raw, c, page, box):
@@ -280,9 +307,9 @@ def parse_document(pages: list[PageOCR]) -> ParsedDoc:
 
     for page in pages:
         rs = rows(page)
-        if dtype in (BILL, SUMMARY) and rs and page.page == 1:
+        if dtype in (BILL, SUMMARY) and rs and page is pages[0]:
             ln = max(rs[0], key=lambda l: l.h)
-            put("hospital", respace(ln.text), ln.text, ln.conf, 1, ln.box)
+            put("hospital", respace(ln.text), ln.text, ln.conf, page.page, ln.box)
         for key, raw, c, box in pairs(page):
             if key == "patient_name":
                 put(key, split_name(raw), raw, c, page.page, box)
@@ -318,7 +345,7 @@ def parse_document(pages: list[PageOCR]) -> ParsedDoc:
             else:
                 put(key, raw, raw, c, page.page, box)
         if dtype == BILL:
-            items, total, unparsed = parse_bill_table(page)
+            items, total, unparsed = parse_bill_table(page, continued=page is not pages[0] and "total_billed" not in f)
             doc.line_items += items
             doc.unparsed_rows += unparsed
             if total:

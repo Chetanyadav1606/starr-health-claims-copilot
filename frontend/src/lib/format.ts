@@ -7,7 +7,7 @@ export const words = (s?: string | null) => { const t = (s ?? '').replace(/_/g, 
 const NAMES: Record<string, string> = {
   duplicate_bill: 'Duplicate bill', impossible_dates: 'Impossible dates', total_mismatch: 'Total mismatch', name_age_mismatch: 'Identity mismatch',
   approve: 'Approve', partial: 'Partial', reject: 'Reject', query: 'Query', SMART: 'Smart Health', FAMILY: 'Family Floater', SENIOR: 'Senior Care',
-  id: 'Member ID card', bill: 'Bill', discharge_summary: 'Discharge summary', prescription: 'Prescription', lab_report: 'Lab report', other: 'Other', unclassified: 'Unclassified', unreadable: 'Unreadable',
+  id: 'Member ID card', bill: 'Bill', discharge_summary: 'Discharge summary', prescription: 'Prescription', lab_report: 'Lab report', other: 'Other', mixed: 'Several documents', unclassified: 'Unclassified', unreadable: 'Unreadable',
   ocr: 'Reading pages', policy_lookup: 'Core lookup', extraction: 'Extraction', fraud: 'Fraud checks', adjudication: 'Adjudication', download: 'Download', queued: 'Queued', retrying: 'Waiting to retry', failed: 'Failed',
   confirmed_inconsistency: 'Confirmed inconsistency', suspicious_indicator: 'Suspicious indicator', unverified_anomaly: 'Unverified anomaly',
 }

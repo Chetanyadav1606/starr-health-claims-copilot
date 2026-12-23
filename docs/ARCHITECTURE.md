@@ -14,6 +14,7 @@ flowchart LR
   end
   PW[Policy wordings] --> R
   R --> WB[Officer workbench]
+  R -.-> LLM[Second reader, self-hosted model] -.-> WB
   WB --> DEC[Decision] --> S[SOAP submit with RequestId] --> CORE[(Starr core)]
   R & WB & S --> A[(Hash-chained audit trail)]
 ```
@@ -28,6 +29,7 @@ One FastAPI process serves the API and the built React app, and runs the workers
 | Merge | `services/extraction/merge.py` | one value per field, conflicts, repeat scans removed |
 | Fraud | `services/fraud/checks.py` | flags with evidence |
 | Policy | `services/policy/catalog.py` | clauses, coordinates, limits |
+| Second reader | `services/policy/reader.py` | yes or no per clause with a checked quote |
 | Adjudication | `services/adjudication/engine.py` | line and claim calculation, decision |
 | Core | `services/soap/client.py`, `services/decisions.py` | member record, submission, reconciliation |
 
@@ -37,7 +39,9 @@ One FastAPI process serves the API and the built React app, and runs the workers
 
 **Extraction is OCR plus a layout parser, not an LLM.** On these documents it reads all fields at no token cost, and every value has coordinates. The cost: new hospital layouts may need new labels, and free-form letters are out of reach.
 
-**The language model is optional and boxed in.** Pointed at a model we host (Ollama or vLLM), it suggests how to read a bill item the policy does not name and rephrases assistant answers. Text containing a number that is not in its sources is thrown away. Without a model, both features fall back to rules.
+**The language model is a second reader, not a judge.** Three clauses depend on medical meaning, not arithmetic: 3.1 (illness or accident?), 3.2 (is this one of the listed treatments?) and 5.2 (is it excluded?). After a claim is ready, a model we host (Ollama, `qwen2.5:1.5b`) answers only that medical question, yes, no or unclear, with a quote. Dates stay with the rules: a first version gave the model the dates too, and it ignored them, which produced 19 false disagreements in 180 readings. The answer is dropped unless the quote is word for word in the clause. If it disagrees with the rules it is asked again in another way, and only a repeated disagreement is shown to the officer as "needs review". On 16 diagnoses with known answers (`scripts/reader_eval.py`) it got 43 of 48 questions right, 2 wrong and 3 unsure; the wording was tuned on these same cases. It also suggests how to read a bill item the policy does not name. It works only when no claim is waiting, so it adds nothing to the result time, and if it is down, claims are processed as usual.
+
+**Pages are classified, not files.** One PDF can hold a bill, a summary and an ID. Each page is classified, and a new document starts where the type changes. A bill that runs over several pages stays one bill until its total is reached.
 
 **The queue is a database table, not Redis and Celery.** One less service to run, and a job cannot be lost between two systems. At 40,000 claims a month the average is under one claim a minute. `workers/queue.py` is the only file to replace if that stops being enough.
 

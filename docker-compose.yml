@@ -18,7 +18,20 @@ services:
       STARR_DATA_DIR: /srv/data
       STARR_DATASET_DIR: /srv/dataset
       STARR_POLICY_DIR: /srv/dataset/policies
+      STARR_LLM_BASE_URL: http://llm:11434
+      STARR_LLM_MODEL: "${STARR_LLM_MODEL:-qwen2.5:1.5b}"
     volumes: [files:/srv/data, ./dataset:/srv/dataset:ro]
+  # Language model on this same host: the second reader of policy clauses. Claims are processed even if it is down.
+  llm:
+    image: ollama/ollama
+    restart: unless-stopped
+    volumes: [models:/root/.ollama]
+  llm-model:
+    image: ollama/ollama
+    depends_on: [llm]
+    environment: { OLLAMA_HOST: "llm:11434" }
+    entrypoint: ["sh", "-c", "until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull ${STARR_LLM_MODEL:-qwen2.5:1.5b}"]
+    restart: on-failure
   web:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -27,4 +40,4 @@ services:
     command: caddy reverse-proxy --from ${STARR_DOMAIN:-localhost} --to app:8000
     volumes: [caddy:/data]
     depends_on: [app]
-volumes: { pg: {}, files: {}, caddy: {} }
+volumes: { pg: {}, files: {}, caddy: {}, models: {} }

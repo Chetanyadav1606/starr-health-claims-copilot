@@ -2,6 +2,7 @@
 import json
 import statistics
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.config import get_settings
@@ -73,6 +74,12 @@ def run(db: Session, label: str, host_cost_per_hour: float) -> EvalRun:
         "cost_basis": f"Host cost of ₹{host_cost_per_hour}/hour (setting) x mean processing time of one claim. No paid model API is called.",
         "limitations": LIMITATIONS,
     }
+    reads = [r for c in db.scalars(select(Claim).where(Claim.source != "eval", Claim.status == "ready"))
+             for r in ((c.adjudication or {}).get("ai_review") or {}).get("readings", [])]
+    if reads:
+        said = [r for r in reads if r["agrees"] is not None]
+        metrics["clause_reader"] = {"clauses_read": len(reads), "quote_verified": sum(r["status"] == "read" for r in reads),
+                                    "agree_with_rules": sum(r["agrees"] for r in said), "gave_yes_or_no": len(said)}
     r = EvalRun(label=label, metrics=metrics, cases=cases)
     db.add(r)
     db.commit()
@@ -90,6 +97,9 @@ def report_markdown(r: EvalRun) -> str:
            "| Field | Precision | Recall | F1 |", "|---|---|---|---|"]
     out += [f"| {k} | {v['precision']:.3f} | {v['recall']:.3f} | {v['f1']:.3f} |" for k, v in m["fields"].items()]
     out += ["", "| Stage | Mean seconds |", "|---|---|"] + [f"| {k} | {v} |" for k, v in m["latency"]["stages"].items()]
+    if q := m.get("clause_reader"):
+        out += ["", "## Language model as second reader of clauses", "", f"{q['clauses_read']} clause readings on all processed claims. Quote found word for word "
+                f"in the policy: {q['quote_verified']}. Same yes or no as the rules engine: {q['agree_with_rules']} of {q['gave_yes_or_no']}. It never changes an amount."]
     out += ["", "## Mismatches", ""]
     bad = [f"- {c['claim_id']} {f['field']}: expected {f['expected']}, got {f['predicted']}" for c in r.cases for f in c["fields"] if not f["ok"]]
     bad += [f"- {c['claim_id']}: expected {c['expected_decision']} {c['expected_payable']}, got {c['decision']} {c['payable']}"

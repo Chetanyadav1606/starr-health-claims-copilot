@@ -13,7 +13,8 @@ flowchart LR
 
 - **Money is calculated by rules, never by a model.** `Decimal`, rounded per line, each step cites its clause.
 - **Every field points at its source.** Click a value and the page opens with the text highlighted.
-- **Documents stay on the host.** OCR runs inside the app. No external AI service is used.
+- **A language model gives a second opinion on policy clauses**, with a quote that must match the policy word for word. It cannot change an amount.
+- **Documents stay on the host.** OCR and the language model run on our own server. No external AI service is used.
 
 ## Results on the 20 gold claims
 
@@ -21,6 +22,7 @@ flowchart LR
 |---|---|
 | Decision and payable amount | 20 of 20 correct |
 | Fields | 99 of 100 correct |
+| All pages of a claim in one file instead of separate files | Same results on all 60 claims |
 | Time per claim | median 12.7 s (4-core laptop, one worker) |
 
 These rules were developed while looking at the same documents, so expect lower numbers on hospital layouts not seen before. Details and the one miss: [evals/REPORT.md](evals/REPORT.md).
@@ -36,6 +38,8 @@ cp .env.example .env                                     # then fill in the valu
 cd frontend && npm ci && npm run build && cd ..
 cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --port 8000
 ```
+
+Optional: install [Ollama](https://ollama.com), run `ollama pull qwen2.5:1.5b`, and the clause reader works too. Without it, set `STARR_LLM_BASE_URL=` to blank.
 
 In a second terminal, load the 60 claims (about 13 minutes to process), then open http://localhost:8000:
 
@@ -67,6 +71,7 @@ The officer API is documented at `/api/docs` on a running server.
 | Command | Checks |
 |---|---|
 | `cd backend && pytest` | Rules, parser, fraud, SOAP client, API. Set `STARR_TEST_DATABASE_URL` to use PostgreSQL |
+| `python scripts/reader_eval.py` | Language model on 16 diagnoses with known answers, 8 of them not in the dataset |
 | `python scripts/run_evaluation.py` | Gold comparison of processed claims |
 | `python scripts/contract_check.py URL --files FILES_URL --claims CLM001` | Evaluation contract on a running server |
 | `cd frontend && node ui-check.mjs` | Every screen, dark, light and phone |
@@ -76,6 +81,7 @@ The officer API is documented at `/api/docs` on a running server.
 
 - The M7 change request is not built: it waits for the official text.
 - Hindi is not read. The dataset contains none, and no claim of support is made.
+- The language model is small. Its yes or no answers are checked against the rules; its reasons can be wrong and are labelled as unchecked.
 - Prescription handwriting is shown to officers but not used in decisions.
 - The limit between "approve" and "partial" for small non-payable items (5%) is inferred from the gold set.
 - Duplicate bills are found only among claims this server has already processed.
@@ -83,4 +89,4 @@ The officer API is documented at `/api/docs` on a running server.
 
 ## Documents
 
-[Architecture](docs/ARCHITECTURE.md) · [Dataset](docs/DATASET_ANALYSIS.md) · [Policies](docs/POLICY_ANALYSIS.md) · [SOAP](docs/SOAP_API.md) · [Pilot plan](docs/ROLLOUT_PLAN.md) · [Risks](docs/RISK_REGISTER.md) · [Deployment](docs/DEPLOYMENT.md) · [Status](PROJECT_STATUS.md)
+[Architecture](docs/ARCHITECTURE.md) · [Dataset](docs/DATASET_ANALYSIS.md) · [Policies](docs/POLICY_ANALYSIS.md) · [SOAP](docs/SOAP_API.md) · [Pilot plan](docs/ROLLOUT_PLAN.md) · [Risks](docs/RISK_REGISTER.md) · [Deployment](docs/DEPLOYMENT.md) · [Public access without a server](docs/PUBLIC_ACCESS.md) · [Status](PROJECT_STATUS.md)

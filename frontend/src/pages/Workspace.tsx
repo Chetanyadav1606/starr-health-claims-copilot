@@ -101,6 +101,9 @@ function Policy({ c }: any) {
   return <div className="divide-y divide-line">{[...c.interpretations].sort((a: any, b: any) => +b.applies - +a.applies).map((i: any, n: number) => <article key={n} className={`space-y-2 px-4 py-3 ${i.applies || i.needs_review ? '' : 'opacity-70'}`}>
     <div className="flex items-center justify-between gap-2"><h2>Clause {i.clause} <span className="font-normal text-ink-2">{i.section}</span></h2>{i.needs_review ? <Tag tone="warn">Needs review</Tag> : <Tag tone={i.applies ? 'info' : 'neutral'}>{i.applies ? 'Applies' : 'No effect'}</Tag>}</div>
     <p>{i.interpretation}</p><blockquote className="rounded-md bg-raised px-3 py-2 text-[13px] text-ink-2">“{i.text}”</blockquote>
+    {i.model && <div className={`rounded-md border px-3 py-2 text-[13px] ${i.model.agrees === false ? 'border-warn/50' : 'border-line'}`}><p className="font-medium text-violet">{i.model.agrees === false ? 'Second reader disagrees with the rules' : i.model.agrees ? 'Second reader agrees with the rules' : 'Second reader is unsure'}</p>
+      <p className="mt-0.5">{i.model.question} <b className="font-medium">{words(i.model.answer)}</b></p>
+      <p className="mt-0.5 text-ink-2">It quotes “{i.model.quote}”</p>{i.model.agrees === false && i.model.why && <p className="mt-0.5 text-ink-2">Its reason, not checked: {i.model.why}</p>}<p className="mt-1 text-xs text-ink-3">Language model {i.model.name}. It cannot change the amount.</p></div>}
     <p className="flex flex-wrap justify-between gap-2 text-xs text-ink-3"><Link className="text-blue-ink hover:underline" to={`/policies?plan=${i.plan}&clause=${i.clause}`}>{i.document}, page {i.page}</Link><span>Input confidence {pct(i.confidence)}, by {i.source}</span></p></article>)}</div>
 }
 

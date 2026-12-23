@@ -100,12 +100,27 @@ def detect_claim_type(c: ClaimInput, rules: dict) -> dict:
     return default or {"id": "unclassified", "label": "Unclassified"}
 
 
-def _is_accident(c: ClaimInput) -> bool | None:
+EXCLUDED = ("cosmetic", "selfinflicted", "suicid")  # words that point to clause 5.2
+
+
+def is_accident(diagnosis: str | None) -> bool | None:
     """Injury diagnoses count as accidents for clause 3.1. None = cannot tell."""
-    d = squash(c.diagnosis or "")
+    d = squash(diagnosis or "")
     if not d:
         return None
     return any(k in d for k in ("fracture", "injury", "accident", "trauma", "burn", "dislocation", "wound"))
+
+
+def listed_condition(plan: PlanRules, diagnosis: str | None, procedure: str | None) -> str | None:
+    """The treatment named in clause 3.2 that this claim is for, if any. Dates play no part here."""
+    diag, proc = squash(diagnosis or ""), squash(procedure or "")
+    for cond in plan.specific_wait_conditions:
+        key = squash(cond).rstrip("s")
+        alias = {"kidneystone": ("kidneystone", "renalcalcul", "urolithiasis", "nephrolithiasis", "ureteriscalcul", "uretericcalcul"),
+                 "kneereplacement": ("kneereplacement", "kneearthroplasty")}.get(key, (key,))
+        if any(a in diag or a in proc for a in alias):
+            return cond
+    return None
 
 
 def adjudicate(c: ClaimInput, m: Member, plan: PlanRules, rules: dict | None = None) -> dict:
@@ -140,12 +155,11 @@ def adjudicate(c: ClaimInput, m: Member, plan: PlanRules, rules: dict | None = N
     not_payable = None  # (clause, reason, calculation)
     if c.admission:
         since = (c.admission - m.first_policy_start).days
-        diag = squash(c.diagnosis or "")
         if since < 0:
             review.append(f"Admission {c.admission} is before the policy started on {m.first_policy_start}.")
             not_payable = ("3.1", "Admission before the first policy start date", f"{c.admission} < {m.first_policy_start}")
         elif since < plan.initial_wait_days:
-            if _is_accident(c):
+            if is_accident(c.diagnosis):
                 cite("3.1")
                 review.append("Admission is inside the 30-day initial waiting period but the diagnosis is an injury; "
                               "clause 3.1 does not apply to accidents. Confirm the cause of injury.")
@@ -154,17 +168,12 @@ def adjudicate(c: ClaimInput, m: Member, plan: PlanRules, rules: dict | None = N
                                f"admission {c.admission} is day {since} after policy start {m.first_policy_start}; "
                                f"{plan.initial_wait_days} days required")
         if not not_payable:
-            for cond in plan.specific_wait_conditions:
-                key = squash(cond).rstrip("s")
-                alias = {"kidneystone": ("kidneystone", "renalcalcul", "urolithiasis", "nephrolithiasis", "ureteriscalcul", "uretericcalcul"),
-                         "kneereplacement": ("kneereplacement", "kneearthroplasty")}.get(key, (key,))
-                if any(a in diag or a in squash(c.procedure or "") for a in alias):
-                    until = add_months(m.first_policy_start, plan.specific_wait_months)
-                    if c.admission < until:
-                        not_payable = ("3.2", f"{plan.specific_wait_months}-month waiting period for {cond}",
-                                       f"cover for {cond} starts {until}; admission was {c.admission}")
-                    break
-    for ex in ("cosmetic", "selfinflicted", "suicid"):
+            if cond := listed_condition(plan, c.diagnosis, c.procedure):
+                until = add_months(m.first_policy_start, plan.specific_wait_months)
+                if c.admission < until:
+                    not_payable = ("3.2", f"{plan.specific_wait_months}-month waiting period for {cond}",
+                                   f"cover for {cond} starts {until}; admission was {c.admission}")
+    for ex in EXCLUDED:
         if ex in squash(c.diagnosis or "") + squash(c.procedure or ""):
             not_payable = not_payable or ("5.2", "Excluded treatment", f"diagnosis/procedure reads: {c.diagnosis}")
             review.append("Exclusion 5.2 matched on the diagnosis text. Confirm before rejecting.")

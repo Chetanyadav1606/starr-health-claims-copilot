@@ -1,6 +1,6 @@
-# Evaluation report: Full pipeline, 60 claims
+# Evaluation report: Version 1.1, 60 claims
 
-Run 1, 2026-12-23 17:27 UTC. 20 of 20 gold claims processed.
+Run 3, 2026-12-23 18:59 UTC. 20 of 20 gold claims processed.
 
 | Metric | Value |
 |---|---|
@@ -29,6 +29,10 @@ Host cost of ₹8.0/hour (setting) x mean processing time of one claim. No paid 
 | extraction | 0.0 |
 | fraud | 0.0 |
 | adjudication | 0.001 |
+
+## Language model as second reader of clauses
+
+180 clause readings on all processed claims. Quote found word for word in the policy: 175. Same yes or no as the rules engine: 153 of 153. It never changes an amount.
 
 ## Mismatches
 

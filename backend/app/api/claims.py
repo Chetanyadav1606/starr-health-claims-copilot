@@ -154,7 +154,7 @@ def get_claim(cid: str, db: Session = Depends(get_db)):
         "interpretations": interpretations(c.extraction, c.adjudication, c.policy_snapshot) if ready else [],
         "documents": [{"id": d.id, "filename": d.filename, "doc_type": d.doc_type, "type_confidence": d.type_confidence, "page_count": d.page_count,
                        "mime": d.mime, "size": d.size, "duplicate_of": d.duplicate_of,
-                       "pages": [{"page": p["page"], "width": p["width"], "height": p["height"]} for p in d.ocr or []]} for d in c.documents],
+                       "pages": [{"page": p["page"], "doc_type": p.get("doc_type"), "width": p["width"], "height": p["height"]} for p in d.ocr or []]} for d in c.documents],
         "fraud": [{"id": f.id, "flag": f.flag, "severity": f.severity, "category": f.category, "explanation": f.explanation, "evidence": f.evidence,
                    "related_claims": f.related_claims, "verification": f.verification, "verified_by": f.verified_by, "note": f.note} for f in c.flags],
         "referenced_by": sorted(set(flagged_by)),

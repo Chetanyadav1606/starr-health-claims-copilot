@@ -4,7 +4,7 @@ import pytest
 
 from app.services.extraction.merge import merge
 from app.services.extraction.ocr import Line, PageOCR
-from app.services.extraction.parse import categorise, classify, parse_document, parse_room, respace
+from app.services.extraction.parse import categorise, classify, parse_document, parse_file, parse_room, respace
 from app.services.extraction.text import name_matches, parse_amount, parse_date
 from app.services.fraud.checks import bill_fingerprint, blocking, run_checks
 
@@ -125,3 +125,33 @@ def test_same_bill_number_with_changed_amounts_is_still_caught():
     fp = bill_fingerprint(build(bill(), summary()))
     fl = flags(build(bill(pharmacy="9,000.00", total="21,650.00"), summary()), [("OLD-1", fp)])["duplicate_bill"]
     assert fl["category"] == "suspicious_indicator"
+
+
+def bundle(*docs):
+    """All pages in one file, numbered as in a scanned PDF."""
+    out = [p for d in docs for p in d]
+    for n, p in enumerate(out, 1):
+        p.page = n
+    return out
+
+
+def test_one_file_holding_several_documents_is_split_by_page():
+    parts = parse_file(bundle(summary(), bill(), bill(no="TST/2026/22222", pharmacy="5,000.00", total="17,650.00")))
+    assert [(p.doc_type, p.pages) for p in parts] == [("discharge_summary", [1]), ("bill", [2]), ("bill", [3])]
+    x = merge([(0, "all.pdf", p) for p in parts], MEMBER)
+    assert x["fields"]["total_billed"]["value"] == 34300 and x["fields"]["diagnosis"]["page"] == 1 and x["fields"]["bill_no"]["page"] == 2
+
+
+def test_bill_that_runs_over_two_pages_is_one_bill():
+    first = page([[(60, "Test Hospital")], [(60, "FINALBILL/INVOICE")], [(60, "GSTIN27AAACS1111Q1Z5")], [(60, "Bill No:"), (300, "TST/1")], [(60, "Bill Date:"), (300, "2026-10-07")],
+                  [(60, "Particulars"), (900, "Amount(Rs)")], [(60, "Roomrent"), (900, "12,000.00")]])
+    second = page([[(60, "Pharmacy"), (900, "4,000.00")], [(60, "TOTAL"), (900, "16,000.00")], [(60, "Authorised signatory")]])
+    parts = parse_file(bundle([first], [second], summary()))
+    assert [(p.doc_type, p.pages) for p in parts] == [("bill", [1, 2]), ("discharge_summary", [3])]
+    x = merge([(0, "all.pdf", p) for p in parts], MEMBER)
+    assert [i["page"] for i in x["line_items"]] == [1, 2] and x["fields"]["total_billed"]["stated_total"] == 16000
+
+
+def test_repeat_scan_inside_a_bundle_counts_once_and_does_not_hide_the_file():
+    x = merge([(0, "all.pdf", p) for p in parse_file(bundle(bill(), summary(), bill()))], MEMBER)
+    assert x["bill_count"] == 1 and x["duplicate_documents"] == {}

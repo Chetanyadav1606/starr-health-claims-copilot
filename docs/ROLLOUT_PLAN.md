@@ -31,12 +31,12 @@ flowchart TB
     C[Caddy] --> A[App, OCR and rules]
     A --> P[(PostgreSQL)]
     A --> F[(Encrypted disk: originals)]
-    A -.optional.-> L[Self-hosted language model]
+    A --> L[Self-hosted language model]
   end
   A -- SOAP --> K[(Starr core)]
 ```
 
-OCR and rules run inside the app process, so there is no external AI provider to verify. To confirm before go-live: the host region, backup region, disk encryption, and where the SOAP endpoint itself terminates (the sandbox sits behind a CDN).
+OCR and rules run inside the app process and the language model on the same host, so there is no external AI provider to verify. To confirm before go-live: the host region, backup region, disk encryption, and where the SOAP endpoint itself terminates (the sandbox sits behind a CDN).
 
 ## Human approval
 

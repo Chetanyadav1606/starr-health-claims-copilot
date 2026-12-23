@@ -41,7 +41,8 @@ class Settings(BaseSettings):
 
     llm_base_url: str = ""
     llm_model: str = ""
-    llm_timeout: float = 45
+    llm_timeout: float = 90
+    llm_rewrite_answers: bool = False  # let the model reword assistant answers; needs a larger model than 1.5B
 
     @property
     def files_dir(self) -> Path:

@@ -36,6 +36,7 @@ class PageOCR:
     height: int
     skew: float
     lines: list[Line]
+    doc_type: str | None = None  # filled in once the page has been classified
 
     def to_dict(self):
         return asdict(self)

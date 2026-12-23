@@ -1,5 +1,6 @@
 """Run merge + fraud + adjudication over cached OCR and compare with the gold set. No server, DB or network.
-Usage: python scripts/offline_eval.py [--all]   (needs data/ocr_cache and data/policy_cache.json)"""
+Usage: python scripts/offline_eval.py [--all] [--bundle]
+--bundle treats all pages of a claim as one scanned file, to test page classification (needs data/ocr_cache and data/policy_cache.json)"""
 import json, sys
 from collections import defaultdict
 from datetime import date
@@ -7,7 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT / "backend"))
 from app.services.extraction.ocr import PageOCR
-from app.services.extraction.parse import parse_document
+from app.services.extraction.parse import parse_file
 from app.services.extraction.merge import merge
 from app.services.fraud.checks import run_checks, blocking, bill_fingerprint
 from app.services.adjudication.build import adjudicate_claim
@@ -23,7 +24,11 @@ for c in index:
     cid = c["claim_id"]
     if len(cache[cid]) < len(c["files"]): continue
     m = pol[c["policy_number"]]
-    x = merge([(i, f, parse_document(cache[cid][f])) for i, f in enumerate(c["files"])], m)
+    if "--bundle" in sys.argv:
+        pages = [p for f in c["files"] for p in cache[cid][f]]
+        for no, p in enumerate(pages, 1): p.page = no
+        cache[cid] = {"bundle": pages}; c["files"] = ["bundle"]
+    x = merge([(i, f, d) for i, f in enumerate(c["files"]) for d in parse_file(cache[cid][f])], m)
     flags = run_checks(x, m, earlier); earlier.append((cid, bill_fingerprint(x)))
     r = adjudicate_claim(x, m, blocking(flags))
     f = {k: x["fields"].get(k, {}).get("value") for k in ("patient_name", "admission_date", "discharge_date", "diagnosis", "total_billed")}

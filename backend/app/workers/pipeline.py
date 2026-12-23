@@ -13,9 +13,10 @@ from ..services.adjudication.build import adjudicate_claim
 from ..services.adjudication.engine import jsonable
 from ..services.extraction.merge import merge
 from ..services.extraction.ocr import PageOCR, ocr_file
-from ..services.extraction.parse import parse_document
+from ..services.extraction.parse import parse_file
 from ..services.fraud.checks import bill_fingerprint, blocking, run_checks
 from ..services.ingestion.files import FileRejected, download, store, validate, MIME
+from ..services.policy import reader
 from ..services.soap.client import SoapClient, SoapError
 
 log = logging.getLogger("starr.pipeline")
@@ -155,6 +156,8 @@ def assess(cid: str, extraction: dict, member: dict) -> dict:
         audit.record("fraud_flag_raised", claim_id=cid, origin="deterministic", new={k: fl[k] for k in ("flag", "severity", "category", "explanation", "related_claims")})
     audit.record("adjudicated", claim_id=cid, origin="deterministic", new={
         "decision": result["decision"], "payable": result["payable_amount"], "clauses": result["clauses"], "rules_version": result["rules_version"], "summary": result["summary"]})
+    if not cid.startswith("EVAL-"):
+        reader.submit(cid)  # waits until the queue is empty, so it does not slow this claim down
     return {"fraud": t1 - t0, "adjudication": t2 - t1}
 
 
@@ -188,11 +191,14 @@ def process(cid: str, payload: dict):
         with session_scope() as s:  # identical bytes were already read once: reuse the OCR
             cached = s.scalar(select(Document.ocr).where(Document.sha256 == sha, Document.ocr.is_not(None)).limit(1)) if not payload.get("fresh_ocr") else None
         pages = [PageOCR.from_dict(p) for p in cached] if cached else ocr_file(get_settings().files_dir / rel, get_settings().max_pages_per_file)
-        pd = parse_document(pages)
-        parsed.append((did, name, pd))
+        parts = parse_file(pages)
+        parsed += [(did, name, pd) for pd in parts]
+        types = {n: pd.subtype or pd.doc_type for pd in parts for n in pd.pages}
+        for pg in pages:
+            pg.doc_type = types.get(pg.page)
         with session_scope() as s:
             d = s.get(Document, did)
-            d.ocr, d.doc_type, d.type_confidence = [p.to_dict() for p in pages], pd.doc_type if not pd.subtype else pd.subtype, pd.type_confidence
+            d.ocr, d.doc_type, d.type_confidence = [p.to_dict() for p in pages], (parts[0].subtype or parts[0].doc_type) if len(set(types.values())) < 2 else "mixed", min(p.type_confidence for p in parts)
         set_stage(cid, "ocr", 15 + int(50 * (i + 1) / len(docs)))
     timings["ocr"] = round(time.monotonic() - t, 3)
 

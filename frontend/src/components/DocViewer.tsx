@@ -9,6 +9,7 @@ export interface Target { documentId: number; page: number; box?: number[] | nul
 export default function DocViewer({ docs, target, onSelect }: { docs: any[]; target: Target | null; onSelect: (t: Target) => void }) {
   const doc = docs.find(d => d.id === target?.documentId) ?? docs[0]
   const page = target?.documentId === doc?.id ? target!.page : 1
+  const pageType = doc?.pages?.find((p: any) => p.page === page)?.doc_type
   const [zoom, setZoom] = useState(1), [rot, setRot] = useState(0), [text, setText] = useState(false), [failed, setFailed] = useState(false)
   const mark = useRef<HTMLDivElement>(null), scroller = useRef<HTMLDivElement>(null)
   const ocr = useQuery({ queryKey: ['doctext', doc?.id], queryFn: () => api(`/documents/${doc.id}/text`), enabled: text && !!doc })
@@ -30,7 +31,7 @@ export default function DocViewer({ docs, target, onSelect }: { docs: any[]; tar
         <span className="mt-1 block truncate text-xs font-medium">{label(d.doc_type)}</span>
         <span className="flex items-center gap-1 truncate text-[11px] text-ink-3">{d.duplicate_of ? <><Copy size={10} />Repeat scan</> : d.filename}</span></button>)}</div>
     <div className="flex h-10 items-center gap-0.5 border-b border-line px-2">
-      <ToolBtn name="Previous page" onClick={() => go(page - 1)} disabled={page <= 1}><ChevronLeft size={15} /></ToolBtn><span className="num px-1 text-[13px] text-ink-2">{page} / {doc.page_count}</span>
+      <ToolBtn name="Previous page" onClick={() => go(page - 1)} disabled={page <= 1}><ChevronLeft size={15} /></ToolBtn><span className="num px-1 text-[13px] text-ink-2">{page} / {doc.page_count}</span>{doc.page_count > 1 && pageType && <span className="truncate text-[13px] font-medium">{label(pageType)}</span>}
       <ToolBtn name="Next page" onClick={() => go(page + 1)} disabled={page >= doc.page_count}><ChevronRight size={15} /></ToolBtn><span className="mx-1 h-4 w-px bg-line" />
       <ToolBtn name="Zoom out" onClick={() => setZoom(z => Math.max(.5, z - .25))}><ZoomOut size={15} /></ToolBtn><button className="num w-11 text-[13px] text-ink-2" title="Reset zoom" onClick={() => setZoom(1)}>{zoom * 100}%</button>
       <ToolBtn name="Zoom in" onClick={() => setZoom(z => Math.min(4, z + .25))}><ZoomIn size={15} /></ToolBtn><ToolBtn name="Rotate" onClick={() => setRot(r => (r + 90) % 360)}><RotateCw size={15} /></ToolBtn>

@@ -5,6 +5,7 @@ only rephrase them; anything it adds that is not in the sources causes its text 
 """
 import re
 
+from ..core.config import get_settings
 from ..models import Claim
 from . import llm
 from .adjudication.engine import inr
@@ -125,7 +126,7 @@ def answer(claim: Claim, question: str, other: Claim | None = None) -> dict:
 
     unsure += [r for r in adj["review"]][:3]
     text, engine = "\n".join(out), "records"
-    if llm.enabled() and topic not in (None, "compare"):
+    if llm.enabled() and get_settings().llm_rewrite_answers and topic not in (None, "compare"):
         said = llm.chat("Rewrite the FACTS as a short answer to the officer's QUESTION. Use only the FACTS. Keep every amount and every "
                         "source marker like [1]. Do not add advice, numbers or clauses.", f"QUESTION: {question}\n\nFACTS:\n{text}")
         if said and llm.grounded(said, text) and set(re.findall(r"\[\d+\]", text)) <= set(re.findall(r"\[\d+\]", said)):

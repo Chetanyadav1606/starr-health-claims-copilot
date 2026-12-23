@@ -29,7 +29,7 @@ def check_dates(x: dict) -> list[dict]:
     out, by_doc = [], {}
     for key in ("admission_date", "discharge_date"):
         for r in x["readings"].get(key, []):
-            by_doc.setdefault(r["document_id"], {})[key] = r
+            by_doc.setdefault((r["document_id"], r["doc_type"]), {})[key] = r
     bad = [d for d in by_doc.values() if len(d) == 2 and d["discharge_date"]["value"] < d["admission_date"]["value"]]
     if bad:
         a, d = bad[0]["admission_date"], bad[0]["discharge_date"]

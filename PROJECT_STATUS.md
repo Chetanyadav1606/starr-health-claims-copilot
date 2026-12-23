@@ -1,23 +1,22 @@
 # Project status
 
-Updated 23 December 2026. Deadline 27 December 2026, 11:59 PM IST.
+Updated 24 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 
 ## Needed from the project owner
 
 | What | Why |
 |---|---|
 | Official M7 text | The claim type and co-pay rule must not be guessed |
-| A server in an India region and a domain name | Public URL and live test |
-| An empty GitHub repository `starr-health-claims-copilot` | Public code |
+| Tailscale sign-in on this computer (`docs/PUBLIC_ACCESS.md`) | Permanent public address and live test |
 
 ## Compliance checklist
 
 | Part | Category | Evidence |
 |---|---|---|
 | M1 Discovery and rollout plan | Complete | `docs/ROLLOUT_PLAN.md`, `RISK_REGISTER.md`, `ARCHITECTURE.md` |
-| M2 Ingestion and extraction | Complete and tested | 60 of 60 claims processed, 286 files; 99 of 100 gold fields |
+| M2 Ingestion and extraction | Complete and tested | 60 of 60 claims processed, 286 files; 99 of 100 gold fields; same results when all pages are in one file |
 | M3 Adjudication | Complete and tested | 20 of 20 gold decisions, amounts and clause sets |
-| M3 Language model for unclear items | Implemented but not fully tested | Tested with fake replies only; off by default |
+| M3 Clause reading by language model with citations | Complete and tested | Real local model on the processed claims; see `evals/REPORT.md` |
 | M4 Four fraud checks | Complete and tested | All four occur in the dataset and are flagged; unit tests |
 | M5 Officer workbench | Complete and tested | 15 screens in dark, light and phone; officer journey in a real browser |
 | M6 SOAP integration | Complete and tested | Real sandbox: login, lookup, submission, repeat with same RequestId, reconciliation |
@@ -25,10 +24,10 @@ Updated 23 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 | Evaluation API | Complete and tested locally | `contract_check.py` on 4 claims over HTTP. Not tested live |
 | Evaluation Centre | Complete and tested | `evals/REPORT.md` |
 | Audit trail | Complete and tested | Chain check passes on SQLite and PostgreSQL |
-| PostgreSQL | Complete and tested | All 103 tests pass on PostgreSQL 18 |
-| Docker | Complete and tested locally | Image built; app and PostgreSQL containers gave the gold result for CLM008. The HTTPS proxy (Caddy) needs a real domain and is untested |
-| Public deployment | Blocked by external dependency | Needs a server and a domain |
-| GitHub repository | Blocked by external dependency | Needs an account |
+| PostgreSQL | Complete and tested | All tests pass on PostgreSQL 18 |
+| Docker | Complete and tested locally | Image built; app and PostgreSQL containers gave the gold result for CLM008. The language model container and the HTTPS proxy (Caddy) are untested; the proxy needs a real domain and is untested |
+| Public deployment | Implemented but not fully tested | Launcher and login checks work. Needs the one-time Tailscale sign-in for a permanent address, then the live contract test |
+| GitHub repository | Complete | Public, no dataset or secrets |
 | Bonus: claim assistant | Complete and tested | Answers from records with sources. Rewording by a language model is not tested |
 | Bonus: Hindi handwriting | Incomplete | Not built; no Hindi in the dataset to test with |
 
@@ -40,6 +39,5 @@ Updated 23 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 ## Next
 
 1. Build M7 when the text arrives, then rerun all tests and the gold comparison.
-2. Deploy, load the claims, run the contract check on the public URL.
-3. Publish the code without dataset, `.env` or screenshots that show patient data.
-4. Rehearse `docs/WALKTHROUGH.md`.
+2. Sign in to Tailscale, start `start-public.cmd`, run the contract check on the public URL.
+3. Rehearse `docs/WALKTHROUGH.md`.

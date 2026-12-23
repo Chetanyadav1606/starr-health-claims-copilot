@@ -219,3 +219,18 @@ def test_timestamps_read_back_as_utc_whatever_the_database_session_uses():
     ist = datetime(2026, 12, 23, 23, 0, tzinfo=timezone(timedelta(hours=5, minutes=30)))
     assert UTCDateTime().process_result_value(ist, None).isoformat() == "2026-12-23T17:30:00+00:00"
     assert UTCDateTime().process_result_value(datetime(2026, 12, 23, 17, 30), None).isoformat() == "2026-12-23T17:30:00+00:00"
+
+
+def test_only_the_contract_health_and_login_are_open_to_the_public():
+    """The site is on the internet: any new route must ask for a login unless it is listed here."""
+    import re
+    from fastapi.testclient import TestClient
+    from app.main import app
+    public = {"/api/health", "/api/eval/claims", "/api/eval/claims/status/{claim_id}", "/api/auth/login", "/api/auth/logout"}
+    anon, open_routes = TestClient(app), set()
+    for path, ops in app.openapi()["paths"].items():
+        for method in ops:
+            r = anon.request(method, re.sub(r"\{[^}]+\}", "1", path), json={} if method in ("post", "put") else None)
+            if r.status_code != 401:
+                open_routes.add(path)
+    assert open_routes <= public

@@ -11,6 +11,7 @@ from .api import auth, claims, eval as eval_api, ops
 from .core.config import ROOT, get_settings
 from .core.db import SessionLocal
 from .services import decisions
+from .services.policy import reader
 from .services.policy.catalog import get_catalog
 from .workers import queue
 
@@ -36,7 +37,9 @@ async def lifespan(app: FastAPI):
         auth.bootstrap(db)
     queue.start()
     decisions.start()
+    reader.start()
     yield
+    reader.stop()
     queue.stop()
     decisions.stop()
 
