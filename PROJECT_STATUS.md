@@ -18,7 +18,8 @@ Updated 24 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 | M3 Adjudication | Complete and tested | 20 of 20 gold decisions, amounts and clause sets |
 | M3 Clause reading by language model with citations | Complete and tested | Real local model on the processed claims; see `evals/REPORT.md` |
 | M4 Four fraud checks | Complete and tested | All four occur in the dataset and are flagged; unit tests |
-| M5 Officer workbench | Complete and tested | 15 screens in dark, light and phone; officer journey in a real browser |
+| M5 Officer workbench | Complete and tested live | 15 screens in dark, light and phone; officer journey in a real browser |
+| Landing page, guided tour, judge account | Complete and tested live | `landing-check.mjs` in dark, light, phone and reduced motion. Return to the previous version tested: 8 seconds |
 | M6 SOAP integration | Complete and tested | Real sandbox: login, lookup, submission, repeat with same RequestId, reconciliation |
 | M7 Change request | Blocked by external dependency | Rules format ready and tested with a made-up rule |
 | Evaluation API | Complete and tested live | `contract_check.py --held` on 5 claims at the public address; download path tested with the made-up files in `samples/` |
@@ -39,5 +40,4 @@ Updated 24 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 ## Next
 
 1. Build M7 when the text arrives, then rerun all tests and the gold comparison.
-2. New interface (branch `redesign`): built and tested locally, waiting for the owner's approval before it goes live. The judge account already exists on the server.
-3. Rehearse `docs/WALKTHROUGH.md`.
+2. Rehearse `docs/WALKTHROUGH.md`.

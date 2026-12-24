@@ -8,6 +8,7 @@
 - Public landing page at `/` with one made-up claim. The workbench starts at `/dashboard`, sign-in is at `/login`.
 - New look for sign-in, dashboard and claim workspace, with a line that shows where claims are. Rules, amounts, decisions and the evaluation API are unchanged.
 - Guided tour after the first sign-in in a browser. It can be skipped and started again.
+- Fixed: the language model wrongly disagreed on 6 fracture claims on the live server. The question for clause 3.1 is clearer, and the model server version is fixed. No amount was affected.
 - `scripts/vm_release.sh` puts a version live and can return to the one before.
 - Package for hosts with a temporary disk: restores claims, files and policies at start and saves changes every 15 seconds, in two checked copies.
 

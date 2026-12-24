@@ -26,7 +26,7 @@ from .catalog import get_catalog
 
 log = logging.getLogger("starr.reader")
 QUESTIONS = {
-    "3.1": "Was this caused by an accident or injury?",
+    "3.1": "Is this diagnosis an injury?",
     "3.2": "Is this diagnosis or procedure one of the treatments named in the clause?",
     "5.2": "Is this treatment cosmetic, self-inflicted or outside India?",
 }
@@ -37,7 +37,7 @@ ANSWER, QUOTE = '"answer": "yes"|"no"|"unclear"', '"quote": "<one sentence of th
 # answers straight away; the other two questions work best when it writes its comparison first.
 ANSWER_FIRST = SYSTEM + "{" + f'{ANSWER}, {QUOTE}, "why": "<one short sentence>"' + "}"
 REASON_FIRST = SYSTEM + "{" + f'{QUOTE}, "why": "<compare the diagnosis with the clause in one short sentence>", {ANSWER}' + "}"
-VERSION = 3  # raise when the questions change: older readings are then done again
+VERSION = 4  # raise when the questions change: older readings are then done again
 _todo: queue.Queue = queue.Queue()
 _stop = threading.Event()
 _thread: threading.Thread | None = None

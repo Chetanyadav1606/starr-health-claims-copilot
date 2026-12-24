@@ -24,13 +24,13 @@ services:
     volumes: [files:/srv/data, ./dataset:/srv/dataset:ro]
   # Language model on this same host: the second reader of policy clauses. Claims are processed even if it is down.
   llm:
-    image: ollama/ollama
+    image: ollama/ollama:0.40.25
     restart: unless-stopped
     cpu_shares: 64  # a claim being read (weight 1024) always gets the processor first
     mem_limit: 3g
     volumes: [models:/root/.ollama]
   llm-model:
-    image: ollama/ollama
+    image: ollama/ollama:0.40.25
     depends_on: [llm]
     environment: { OLLAMA_HOST: "llm:11434" }
     entrypoint: ["sh", "-c", "until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull ${STARR_LLM_MODEL:-qwen2.5:1.5b}"]
