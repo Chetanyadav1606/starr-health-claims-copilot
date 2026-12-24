@@ -24,6 +24,8 @@ One claims team of four officers and one supervisor, real incoming claims for th
 
 ## Where data lives
 
+**The live demo does not meet this plan.** It runs in Azure Indonesia Central, because the student account used for it offers no India region, and it holds synthetic competition data only. The pilot below, with real claims, starts only on a server in an India region. The same Docker Compose file is used, so moving means a new server and no code change.
+
 ```mermaid
 flowchart TB
   B[Officer browser] -- HTTPS --> C

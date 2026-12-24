@@ -10,8 +10,9 @@ L = likelihood, I = impact (1 low, 3 high).
 | 4 | Core outage or slowness | 3 | 2 | Retry, backoff, stored member record with review mark | Decisions are delayed |
 | 5 | Same decision submitted twice | 1 | 3 | RequestId fixed before the first attempt | None known |
 | 6 | Public evaluation endpoint abused | 2 | 2 | Address checks, size and queue limits, separate claim space, off switch | No per-client rate limit; add one at the proxy |
-| 7 | Patient data leaves India | 1 | 3 | In-process OCR, no external AI | Host, backup and core locations need confirmation |
+| 7 | Patient data leaves India | 1 | 3 | In-process OCR and own language model, no external AI | The demo server is in Indonesia (synthetic data only). No real claim may be loaded there. A pilot needs an India region; backup and core locations need confirmation |
 | 8 | Officers trust the recommendation blindly | 2 | 3 | Reasons, sources and doubts shown; override rate tracked | Needs supervisor sampling |
 | 9 | Clever tampering that keeps totals consistent | 2 | 3 | Duplicate and identity checks | No image-forensics check exists |
 | 11 | Language model gives a wrong reading | 3 | 1 | It cannot change amounts; quote must match the policy; compared with the rules | Officers may spend time on a false disagreement |
+| 12 | Demo server runs out of student credit or stops | 2 | 3 | Everything restarts by itself after a reboot; nightly database copy | Azure stops the server when the credit is used up; about 66 US dollars from 24 December to 21 January |
 | 10 | Change request breaks existing results | 2 | 3 | Rules are data; full tests and gold comparison run after each change | Depends on the actual request |

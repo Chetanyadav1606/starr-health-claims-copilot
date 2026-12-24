@@ -14,7 +14,9 @@ flowchart LR
 - **Money is calculated by rules, never by a model.** `Decimal`, rounded per line, each step cites its clause.
 - **Every field points at its source.** Click a value and the page opens with the text highlighted.
 - **A language model gives a second opinion on policy clauses**, with a quote that must match the policy word for word. It cannot change an amount.
-- **Documents stay on the host.** OCR and the language model run on our own server. No external AI service is used.
+- **Documents stay on the server.** OCR and the language model run on our own server. No external AI service is used.
+
+> **Live demo: https://starr-chetan.indonesiacentral.cloudapp.azure.com** (officer screens need a login). It holds synthetic competition data only and runs in Azure's **Indonesia Central** region, because the student account used for it offers no region in India. **Real claims need a server in an India region.**
 
 ## Results on the 20 gold claims
 
@@ -85,6 +87,7 @@ The officer API is documented at `/api/docs` on a running server.
 - Prescription handwriting is shown to officers but not used in decisions.
 - The limit between "approve" and "partial" for small non-payable items (5%) is inferred from the gold set.
 - Duplicate bills are found only among claims this server has already processed.
+- The demo server is in Indonesia, so it does not meet the India residency requirement for real claims.
 - The evaluation endpoint has size and queue limits but no per-client rate limit.
 
 ## Documents
