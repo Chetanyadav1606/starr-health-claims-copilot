@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Package for hosts with a temporary disk: restores claims, files and policies at start and saves changes every 15 seconds, in two checked copies.
+
 ## 1.1.0 (2026-12-24)
 
 - Every page is classified, so one file may hold several documents, and a bill may run over several pages.

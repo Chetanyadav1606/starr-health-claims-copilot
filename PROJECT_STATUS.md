@@ -7,7 +7,7 @@ Updated 24 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 | What | Why |
 |---|---|
 | Official M7 text | The claim type and co-pay rule must not be guessed |
-| Tailscale sign-in on this computer (`docs/PUBLIC_ACCESS.md`) | Permanent public address and live test |
+| Hosting: Hugging Face PRO ($9 a month), or another host | Hugging Face does not run Docker apps on its free plan |
 
 ## Compliance checklist
 
@@ -26,7 +26,7 @@ Updated 24 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 | Audit trail | Complete and tested | Chain check passes on SQLite and PostgreSQL |
 | PostgreSQL | Complete and tested | All tests pass on PostgreSQL 18 |
 | Docker | Complete and tested locally | Image built; app and PostgreSQL containers gave the gold result for CLM008. The language model container and the HTTPS proxy (Caddy) are untested; the proxy needs a real domain and is untested |
-| Public deployment | Implemented but not fully tested | Launcher and login checks work. Needs the one-time Tailscale sign-in for a permanent address, then the live contract test |
+| Public deployment | Blocked by external dependency | Hugging Face package is ready (`deploy/huggingface/`, `scripts/deploy_hf.py`). Restore and backup were rehearsed locally with the real data and hard stops. Not live: the plan must be chosen first. The container itself has not been built |
 | GitHub repository | Complete | Public, no dataset or secrets |
 | Bonus: claim assistant | Complete and tested | Answers from records with sources. Rewording by a language model is not tested |
 | Bonus: Hindi handwriting | Incomplete | Not built; no Hindi in the dataset to test with |
@@ -39,5 +39,5 @@ Updated 24 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 ## Next
 
 1. Build M7 when the text arrives, then rerun all tests and the gold comparison.
-2. Sign in to Tailscale, start `start-public.cmd`, run the contract check on the public URL.
+2. Choose the hosting plan, deploy, run the contract and screen checks on the public address, restart once and check the data.
 3. Rehearse `docs/WALKTHROUGH.md`.

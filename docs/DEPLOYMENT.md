@@ -1,5 +1,7 @@
 # Deployment
 
+Two packages: Docker Compose on a server in India (below), for real use; and a [Hugging Face Space](#hugging-face-space-demo) for the demo.
+
 One Linux server in an India region, for example AWS Mumbai (`ap-south-1`). 4 vCPU and 8 GB of memory is a sensible start. Confirm that disks and backups are in the same region.
 
 1. Point a domain (or subdomain) at the server. Open ports 80 and 443 only, plus SSH from your own address.
@@ -36,3 +38,17 @@ python scripts/contract_check.py https://YOUR_DOMAIN --files FILES_URL --claims 
 | Backup | `docker compose exec db pg_dump -U starr starr > backup.sql`, plus the `files` volume |
 | Update | `docker compose up -d --build` (migrations run on start) |
 | More speed | Raise `STARR_WORKER_THREADS`; about one worker per 2 to 4 cores |
+
+## Hugging Face Space (demo)
+
+Status: prepared, not live yet. For synthetic data only: Hugging Face does not document a server region in India.
+
+Rules read on 24 December 2026: creating a Docker Space needs a [PRO plan](https://huggingface.co/docs/hub/spaces-overview). The basic hardware (2 vCPU, 16 GB) then has no hourly cost. It sleeps after 48 hours without a visit, any visit wakes it, and its disk is wiped at every restart.
+
+```bash
+pip install huggingface_hub && hf auth login
+python scripts/deploy_hf.py data    # private bucket: policies, gold set, files, database
+python scripts/deploy_hf.py app     # creates or updates the Space, secrets from .env
+```
+
+`deploy/huggingface/start.py` restores the data at start and saves changes every 15 seconds. If it cannot find the storage or a healthy database with all 60 claims, it refuses to start instead of running empty.
