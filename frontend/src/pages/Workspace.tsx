@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUp, Crosshair, FileWarning, Pencil, RefreshCw, ShieldAlert } from 'lucide-react'
+import { ArrowUp, Calculator, Crosshair, FileText, FileWarning, Network, Pencil, RefreshCw, ScanText, ShieldAlert, ShieldCheck, UserCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import DocViewer, { type Target } from '../components/DocViewer'
+import { Count } from '../components/brand'
+import { Rail, type Stop } from '../components/Rail'
 import { Dialog, Fact, Load, Page, Status, Tabs, Tag, useToast } from '../components/ui'
 import { Waterfall } from '../components/viz'
 import { api } from '../lib/api'
@@ -23,8 +25,26 @@ export default function Workspace() {
   return <Load q={q} rows={14}>{(c: any) => c.status !== 'ready' ? <NotReady c={c} retry={() => redo.mutate()} /> : <Ready key={c.id} c={c} redo={() => redo.mutate()} />}</Load>
 }
 
+/** This claim's own position on the rail, from its record. */
+function claimStops(c: any, open?: (pane: string, tab?: string) => void): Stop[] {
+  if (c.status !== 'ready') {
+    const order = ['ocr', 'policy_lookup', 'extraction', 'fraud', 'adjudication'], at = c.stage === 'download' || c.stage === 'queued' ? -1 : order.indexOf(c.stage), failed = c.status === 'failed'
+    return ([['Reading pages', ScanText], ['Core lookup', Network], ['Extraction', FileText], ['Fraud checks', ShieldCheck], ['Rules', Calculator]] as [string, any][]).map(([name, icon], i) => ({ name, icon, state: i < at ? 'done' : i === Math.max(at, 0) ? (failed ? 'bad' : 'active') : 'idle' }))
+  }
+  const x = c.extraction, d = c.decisions[0], decided = ['approved', 'partial', 'rejected'].includes(c.officer_status)
+  const n = c.documents.length, sent = d?.soap_state
+  return [
+    { name: 'Documents', icon: FileText, state: 'done', value: `${n} file${n === 1 ? '' : 's'}`, onClick: () => open?.('docs') },
+    { name: 'Extraction', icon: ScanText, state: x.missing.length ? 'warn' : 'done', value: x.missing.length ? `${x.missing.length} missing` : 'Complete', onClick: () => open?.('data') },
+    { name: 'Rules', icon: Calculator, state: 'done', value: inr(c.adjudication.payable_amount), onClick: () => open?.('decide', 'decision') },
+    { name: 'Fraud check', icon: c.fraud.length ? ShieldAlert : ShieldCheck, state: c.fraud.length ? 'bad' : 'done', value: c.fraud.length ? `${c.fraud.length} alert${c.fraud.length === 1 ? '' : 's'}` : 'No alerts', onClick: () => open?.('decide', 'fraud') },
+    { name: 'Officer', icon: UserCheck, state: decided ? 'done' : c.officer_status === 'query' ? 'warn' : 'active', value: decided || c.officer_status === 'query' ? label(c.officer_status) : 'Awaiting decision', onClick: () => open?.('decide', 'decision') },
+    { name: 'Core system', icon: Network, state: sent === 'confirmed' ? 'done' : sent === 'failed' ? 'bad' : sent ? 'active' : 'idle', value: sent ? { confirmed: 'Confirmed', failed: 'Failed', sending: 'Sending', pending: 'Waiting to send' }[sent as string] ?? words(sent) : 'Not sent', onClick: () => open?.('decide', 'history') },
+  ]
+}
+
 function NotReady({ c, retry }: any) {
-  return <Page title={c.id} sub={`Policy ${c.policy_number}`}><div className="card max-w-xl space-y-3 p-5">
+  return <Page title={c.id} sub={`Policy ${c.policy_number}`}><div className="card"><Rail stops={claimStops(c)} /></div><div className="card max-w-xl space-y-3 p-5">
     <Status value={c.status} text={c.status === 'failed' ? 'Processing failed' : label(c.stage)} />
     {c.status === 'failed' ? <><p className="text-ink-2">{c.error}</p><button className="btn btn-primary" onClick={retry}><RefreshCw size={14} />Process again</button></> :
       <><div className="h-2 overflow-hidden rounded bg-raised" role="progressbar" aria-valuenow={c.progress} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-blue transition-[width] duration-500" style={{ width: `${c.progress}%` }} /></div><p className="text-ink-2">{c.documents.length} documents. This page updates by itself.{c.error && ` Last attempt: ${c.error}`}</p></>}</div></Page>
@@ -41,11 +61,12 @@ function Ready({ c, redo }: any) {
       <Status value={c.officer_status} text={c.officer_status === 'pending' ? 'Awaiting decision' : `Officer: ${label(c.officer_status)}`} />{eva && <Tag>Evaluation copy</Tag>}
       <span className="ml-auto flex gap-2"><Link className="btn btn-sm" to={`/adjudication/${c.id}`}>Full calculation</Link><button className="btn btn-sm" onClick={redo}><RefreshCw size={13} />Reprocess</button></span></header>
     {c.referenced_by.length > 0 && <p className="flex items-center gap-2 border-b border-line bg-raised px-4 py-2 text-warn"><ShieldAlert size={15} />A later claim uses this same bill: {c.referenced_by.map((r: string) => <Link key={r} className="underline" to={`/claims/${r}`}>{r}</Link>)}</p>}
+    <nav className="border-b border-line px-3 py-1" aria-label="Claim progress"><Rail compact stops={claimStops(c, (p, t) => { setPane(p); if (t) setTab(t) })} /></nav>
     <div className="xl:hidden"><Tabs value={pane} onChange={setPane} tabs={[['docs', 'Documents'], ['data', 'Claim data'], ['decide', 'Decision']]} /></div>
     <div className="grid min-h-0 flex-1 gap-3 p-3 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)_minmax(0,1.05fr)]">
       <section className={col('docs')} aria-label="Documents"><DocViewer docs={c.documents} target={target} onSelect={setTarget} /></section>
-      <section className={col('data')} aria-label="Extracted claim data"><Extracted c={c} fields={fields} locate={locate} locked={eva || !['pending', 'query'].includes(c.officer_status)} /></section>
-      <section className={col('decide')} aria-label="Decision">
+      <section data-tour="data" className={col('data')} aria-label="Extracted claim data"><Extracted c={c} fields={fields} locate={locate} locked={eva || !['pending', 'query'].includes(c.officer_status)} /></section>
+      <section data-tour="decide" className={col('decide')} aria-label="Decision">
         <Tabs value={tab} onChange={setTab} tabs={[['decision', 'Decision'], ['policy', 'Policy'], ['fraud', <>Fraud{c.fraud.length > 0 && <Tag tone="bad">{c.fraud.length}</Tag>}</>], ['ask', 'Assistant'], ['history', 'History']]} />
         <div className="min-h-0 flex-1 overflow-y-auto">{tab === 'decision' ? <Recommendation c={c} openPolicy={() => setTab('policy')} openFraud={() => setTab('fraud')} /> : tab === 'policy' ? <Policy c={c} /> : tab === 'fraud' ? <Fraud c={c} locate={locate} /> :
           tab === 'ask' ? <Assistant c={c} locate={locate} onClause={(p, cl) => nav(`/policies?plan=${p}&clause=${cl}`)} /> : <History c={c} />}</div>
@@ -89,7 +110,7 @@ function Correct({ c, field, close }: any) {
 function Recommendation({ c, openPolicy, openFraud }: any) {
   const a = c.adjudication
   return <div className="space-y-4 p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-ink-2">Recommendation</p><div className="mt-0.5 [&>span]:text-lg"><Status value={a.decision} /></div></div>
-    <div className="text-right"><p className="text-ink-2">Payable by policy rules</p><p className="num text-2xl font-semibold tracking-tight">{inr(a.payable_amount)}</p></div></div>
+    <div className="text-right"><p className="text-ink-2">Payable by policy rules</p><p className="num text-3xl font-bold tracking-tight"><Count value={a.payable_amount} format={inr} /></p></div></div>
     <ul className="space-y-1 text-ink-2">{(a.reasons.length ? a.reasons : ['The bill is payable in full']).map((r: string) => <li key={r} className="flex gap-2"><span className="mt-2 size-1 shrink-0 rounded-full bg-ink-3" />{r}</li>)}</ul>
     {c.fraud.length > 0 && <button onClick={openFraud} className="flex w-full items-start gap-2 rounded-lg border border-bad/50 px-3 py-2.5 text-left hover:bg-hover"><ShieldAlert size={16} className="mt-0.5 shrink-0 text-bad" /><span>{c.fraud[0].explanation}</span></button>}
     {a.review.length > 0 && <div className="rounded-lg border border-warn/50 px-3 py-2.5"><p className="font-medium text-warn">Check before deciding</p><ul className="mt-1 list-disc space-y-1 pl-4 text-ink-2">{a.review.map((r: string) => <li key={r}>{r}</li>)}</ul></div>}

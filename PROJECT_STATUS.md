@@ -39,5 +39,5 @@ Updated 24 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 ## Next
 
 1. Build M7 when the text arrives, then rerun all tests and the gold comparison.
-2. New interface: landing page, restyled login, dashboard and workspace, guided tour, judge account.
+2. New interface (branch `redesign`): built and tested locally, waiting for the owner's approval before it goes live. The judge account already exists on the server.
 3. Rehearse `docs/WALKTHROUGH.md`.

@@ -5,6 +5,10 @@
 - Live demo on an Azure server in Indonesia with Docker Compose: HTTPS, firewall, nightly database backup.
 - `scripts/live_check.py` checks a running server from outside. `contract_check.py --held` tests the contract without publishing any document.
 - Made-up sample documents in `samples/`.
+- Public landing page at `/` with one made-up claim. The workbench starts at `/dashboard`, sign-in is at `/login`.
+- New look for sign-in, dashboard and claim workspace, with a line that shows where claims are. Rules, amounts, decisions and the evaluation API are unchanged.
+- Guided tour after the first sign-in in a browser. It can be skipped and started again.
+- `scripts/vm_release.sh` puts a version live and can return to the one before.
 - Package for hosts with a temporary disk: restores claims, files and policies at start and saves changes every 15 seconds, in two checked copies.
 
 ## 1.1.0 (2026-12-24)

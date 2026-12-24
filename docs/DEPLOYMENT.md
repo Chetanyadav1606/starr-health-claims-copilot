@@ -30,7 +30,7 @@ docker compose exec app python /srv/scripts/import_dataset.py
 ```bash
 python scripts/contract_check.py https://YOUR_DOMAIN --held --claims CLM001,CLM008,CLM010
 python scripts/live_check.py https://YOUR_DOMAIN
-cd frontend && node ui-check.mjs https://YOUR_DOMAIN
+cd frontend && node landing-check.mjs https://YOUR_DOMAIN && node ui-check.mjs https://YOUR_DOMAIN
 ```
 
 `--held` uses the files the server already stores, so no claim document has to be published. To test downloading, send the made-up files in `samples/` by their GitHub address.
@@ -42,7 +42,8 @@ cd frontend && node ui-check.mjs https://YOUR_DOMAIN
 | Logs | `docker compose logs -f app` |
 | Backup | `scripts/vm_backup.sh` from cron: seven nightly database copies in `backups/`, on the same disk. For real use also copy them and the `files` volume elsewhere |
 | Restore | Into an empty database: `gunzip -c backups/starr-Mon.sql.gz \| docker compose exec -T db psql -U starr starr` |
-| Update | `git pull && docker compose up -d --build` (migrations run on start) |
+| Update | `scripts/vm_release.sh main` (saves the database, builds, and goes back by itself if the new version is not healthy; migrations run on start) |
+| Go back | `scripts/vm_release.sh --back` starts the version that ran before, without building |
 | More speed | Raise `STARR_WORKER_THREADS`; about one worker per 2 to 4 cores |
 
 ## The live demo
