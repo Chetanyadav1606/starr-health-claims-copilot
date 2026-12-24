@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, Empty, Fact, Load, Page, Status, useToast } from '../components/ui'
 import { Bars } from '../components/viz'
+import { Can } from '../components/Can'
 import { api } from '../lib/api'
 import { label, when, words } from '../lib/format'
 export function System() {
@@ -13,7 +14,7 @@ export function System() {
     <Card title="Queue"><dl>{['queued', 'running', 'done', 'failed'].map(k => <Fact key={k} k={words(k)}>{d.jobs[k] ?? 0}</Fact>)}</dl></Card>
     <Card title="Core system"><dl><Fact k="Credentials"><Status value={d.core.configured ? 'ok' : 'failed'} text={d.core.configured ? 'Set' : 'Missing'} /></Fact><Fact k="Last call">{when(d.core.last_call)}</Fact><Fact k="Calls in 24 h">{d.core.calls_24h}</Fact><Fact k="Faults in 24 h">{d.core.faults_24h}</Fact></dl></Card>
     <Card title="Mean time per stage">{Object.keys(d.stage_seconds).length ? <Bars rows={Object.entries(d.stage_seconds).map(([k, v]: any) => ({ name: label(k), value: v }))} format={n => n < .01 ? '<0.01 s' : n + ' s'} /> : <Empty title="No timings yet" />}</Card></div>
-    <Card title="Recent jobs" pad={false}>{d.recent_jobs.length ? <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Job</th><th>Claim</th><th>State</th><th className="!text-right">Attempts</th><th>Started</th><th>Finished</th><th>Error</th><th /></tr></thead><tbody>{d.recent_jobs.map((j: any) => <tr key={j.id}><td className="num">{j.id}</td><td><Link className="text-blue-ink hover:underline" to={`/claims/${j.claim_id}`}>{j.claim_id}</Link></td><td><Status value={j.state} /></td><td className="num text-right">{j.attempts}</td><td className="num">{when(j.started_at)}</td><td className="num">{when(j.finished_at)}</td><td className="max-w-md text-bad">{j.error}</td><td>{j.state === 'failed' && !j.claim_id.startsWith('EVAL-') && <button className="btn btn-sm" onClick={() => again.mutate(j.claim_id)}>Retry</button>}</td></tr>)}</tbody></table></div> : <Empty title="No jobs yet" />}</Card></>}</Load></Page>
+    <Card title="Recent jobs" pad={false}>{d.recent_jobs.length ? <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Job</th><th>Claim</th><th>State</th><th className="!text-right">Attempts</th><th>Started</th><th>Finished</th><th>Error</th><th /></tr></thead><tbody>{d.recent_jobs.map((j: any) => <tr key={j.id}><td className="num">{j.id}</td><td><Link className="text-blue-ink hover:underline" to={`/claims/${j.claim_id}`}>{j.claim_id}</Link></td><td><Status value={j.state} /></td><td className="num text-right">{j.attempts}</td><td className="num">{when(j.started_at)}</td><td className="num">{when(j.finished_at)}</td><td className="max-w-md text-bad">{j.error}</td><td>{j.state === 'failed' && !j.claim_id.startsWith('EVAL-') && <Can><button className="btn btn-sm" onClick={() => again.mutate(j.claim_id)}>Retry</button></Can>}</td></tr>)}</tbody></table></div> : <Empty title="No jobs yet" />}</Card></>}</Load></Page>
 }
 export function SettingsPage({ role }: { role: string }) {
   const q = useQuery({ queryKey: ['settings'], queryFn: () => api('/settings') }), [cost, setCost] = useState(''), toast = useToast(), qc = useQueryClient()

@@ -21,8 +21,8 @@ async function pass(tag, viewport, theme, reducedMotion) {
   await p.locator('#features').evaluate(e => scrollTo({ top: e.offsetTop - 40, behavior: 'instant' })); await p.waitForTimeout(1200); await shot('features')
   await p.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })); await p.waitForTimeout(900); await shot('land-end')
   await p.locator('header').getByRole('link', { name: 'Sign in' }).click(); await p.getByText('Judges: use the login details in the submission.').waitFor(); await p.waitForTimeout(900); await shot('login'); await over('login')
-  await p.goto(base + '/claims'); await p.getByLabel('Username').waitFor()  // claim pages need a login
-  await p.goto(base + '/login'); await p.getByLabel('Username').fill(user); await p.getByLabel('Password').fill(pw); await p.getByRole('button', { name: 'Sign in' }).click()
+  await p.goto(base + '/claims'); await p.getByLabel('Username', { exact: true }).waitFor()  // claim pages need a login
+  await p.goto(base + '/login'); await p.getByLabel('Username', { exact: true }).fill(user); await p.getByLabel('Password', { exact: true }).fill(pw); await p.getByRole('button', { name: 'Sign in' }).click()
   const tour = p.getByRole('dialog', { name: 'Guided tour' }); await tour.waitFor()
   for (let i = 1; i <= 5; i++) { await tour.getByText(`${i} of 5`).waitFor(); await p.waitForTimeout(1300); await shot(`tour-${i}`)
     const r = await tour.boundingBox(); if (r.x < 0 || r.y < 0 || r.x + r.width > viewport.width + 1 || r.y + r.height > viewport.height + 1) no(tag, `tour ${i} off screen`)

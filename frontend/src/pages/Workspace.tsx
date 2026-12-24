@@ -7,6 +7,7 @@ import { Count } from '../components/brand'
 import { Rail, type Stop } from '../components/Rail'
 import { Dialog, Fact, Load, Page, Status, Tabs, Tag, useToast } from '../components/ui'
 import { Waterfall } from '../components/viz'
+import { Can, useViewer } from '../components/Can'
 import { api } from '../lib/api'
 import { inr, label, pct, when, words } from '../lib/format'
 
@@ -46,12 +47,12 @@ function claimStops(c: any, open?: (pane: string, tab?: string) => void): Stop[]
 function NotReady({ c, retry }: any) {
   return <Page title={c.id} sub={`Policy ${c.policy_number}`}><div className="card"><Rail stops={claimStops(c)} /></div><div className="card max-w-xl space-y-3 p-5">
     <Status value={c.status} text={c.status === 'failed' ? 'Processing failed' : label(c.stage)} />
-    {c.status === 'failed' ? <><p className="text-ink-2">{c.error}</p><button className="btn btn-primary" onClick={retry}><RefreshCw size={14} />Process again</button></> :
+    {c.status === 'failed' ? <><p className="text-ink-2">{c.error}</p><Can><button className="btn btn-primary" onClick={retry}><RefreshCw size={14} />Process again</button></Can></> :
       <><div className="h-2 overflow-hidden rounded bg-raised" role="progressbar" aria-valuenow={c.progress} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-blue transition-[width] duration-500" style={{ width: `${c.progress}%` }} /></div><p className="text-ink-2">{c.documents.length} documents. This page updates by itself.{c.error && ` Last attempt: ${c.error}`}</p></>}</div></Page>
 }
 
 function Ready({ c, redo }: any) {
-  const [target, setTarget] = useState<Target | null>(null), [tab, setTab] = useState('decision'), [pane, setPane] = useState('data'), nav = useNavigate()
+  const [target, setTarget] = useState<Target | null>(null), [tab, setTab] = useState('decision'), [pane, setPane] = useState('data'), nav = useNavigate(), viewer = useViewer()
   const locate = (s: any, note: string) => { if (s?.document_id && s.page) { setTarget({ documentId: s.document_id, page: s.page, box: s.box, note, nonce: Date.now() }); setPane('docs') } }
   const fields = c.extraction.fields, eva = c.source === 'eval'
   const col = (p: string) => `${pane === p ? 'flex' : 'hidden'} xl:flex card min-h-0 min-w-0 flex-col overflow-hidden`
@@ -59,18 +60,18 @@ function Ready({ c, redo }: any) {
     <header className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-line px-4 py-2.5">
       <h1>{c.id}</h1><span>{c.patient_name}</span><span className="text-ink-2">{c.hospital}</span><span className="text-ink-2">{c.policy_number}, {label(c.plan)}</span>
       <Status value={c.officer_status} text={c.officer_status === 'pending' ? 'Awaiting decision' : `Officer: ${label(c.officer_status)}`} />{eva && <Tag>Evaluation copy</Tag>}
-      <span className="ml-auto flex gap-2"><Link className="btn btn-sm" to={`/adjudication/${c.id}`}>Full calculation</Link><button className="btn btn-sm" onClick={redo}><RefreshCw size={13} />Reprocess</button></span></header>
+      <span className="ml-auto flex gap-2"><Link className="btn btn-sm" to={`/adjudication/${c.id}`}>Full calculation</Link><Can><button className="btn btn-sm" onClick={redo}><RefreshCw size={13} />Reprocess</button></Can></span></header>
     {c.referenced_by.length > 0 && <p className="flex items-center gap-2 border-b border-line bg-raised px-4 py-2 text-warn"><ShieldAlert size={15} />A later claim uses this same bill: {c.referenced_by.map((r: string) => <Link key={r} className="underline" to={`/claims/${r}`}>{r}</Link>)}</p>}
     <nav className="border-b border-line px-3 py-1" aria-label="Claim progress"><Rail compact stops={claimStops(c, (p, t) => { setPane(p); if (t) setTab(t) })} /></nav>
     <div className="xl:hidden"><Tabs value={pane} onChange={setPane} tabs={[['docs', 'Documents'], ['data', 'Claim data'], ['decide', 'Decision']]} /></div>
     <div className="grid min-h-0 flex-1 gap-3 p-3 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)_minmax(0,1.05fr)]">
       <section className={col('docs')} aria-label="Documents"><DocViewer docs={c.documents} target={target} onSelect={setTarget} /></section>
-      <section data-tour="data" className={col('data')} aria-label="Extracted claim data"><Extracted c={c} fields={fields} locate={locate} locked={eva || !['pending', 'query'].includes(c.officer_status)} /></section>
+      <section data-tour="data" className={col('data')} aria-label="Extracted claim data"><Extracted c={c} fields={fields} locate={locate} locked={viewer || eva || !['pending', 'query'].includes(c.officer_status)} /></section>
       <section data-tour="decide" className={col('decide')} aria-label="Decision">
         <Tabs value={tab} onChange={setTab} tabs={[['decision', 'Decision'], ['policy', 'Policy'], ['fraud', <>Fraud{c.fraud.length > 0 && <Tag tone="bad">{c.fraud.length}</Tag>}</>], ['ask', 'Assistant'], ['history', 'History']]} />
         <div className="min-h-0 flex-1 overflow-y-auto">{tab === 'decision' ? <Recommendation c={c} openPolicy={() => setTab('policy')} openFraud={() => setTab('fraud')} /> : tab === 'policy' ? <Policy c={c} /> : tab === 'fraud' ? <Fraud c={c} locate={locate} /> :
           tab === 'ask' ? <Assistant c={c} locate={locate} onClause={(p, cl) => nav(`/policies?plan=${p}&clause=${cl}`)} /> : <History c={c} />}</div>
-        {!eva && <Actions c={c} />}</section></div></div>
+        {!eva && <Can otherwise={<p className="border-t border-line bg-raised px-4 py-3 text-[13px] text-ink-2">You are using the demo account, which can only look. Officers approve, pay in part, reject or raise a query here.</p>}><Actions c={c} /></Can>}</section></div></div>
 }
 
 function Extracted({ c, fields, locate, locked }: any) {
@@ -139,8 +140,8 @@ export function FlagCard({ f, locate, claimId }: any) {
     {f.related_claims.length > 0 && <p className="text-ink-2">Compare with {f.related_claims.map((r: string) => <Link key={r} to={`/claims/${r}`} className="mr-2 text-blue-ink underline">{r}</Link>)}</p>}
     <div className="rounded-md border border-line">{f.evidence.slice(0, 8).map((e: any, i: number) => <button key={i} disabled={!locate} onClick={() => locate?.(e, e.label)} className="flex w-full items-center justify-between gap-3 border-b border-line px-3 py-1.5 text-left text-[13px] last:border-0 enabled:hover:bg-hover disabled:cursor-default disabled:opacity-100">
       <span className="text-ink-2">{words(e.label)}</span><span className="num flex items-center gap-2">{typeof e.value === 'number' && e.value > 200 ? inr(e.value) : String(e.value)}<span className="text-xs text-ink-3">{e.document} p.{e.page}</span>{locate && <Crosshair size={12} className="text-cyan" />}</span></button>)}</div>
-    {f.verification === 'open' ? <form className="flex flex-wrap gap-2" onSubmit={e => e.preventDefault()}><input className="input flex-1" aria-label="Investigation note" placeholder="What did you find?" value={note} onChange={e => setNote(e.target.value)} />
-      <button className="btn" disabled={note.trim().length < 5 || m.isPending} onClick={() => m.mutate('confirmed')}>Confirm</button><button className="btn" disabled={note.trim().length < 5 || m.isPending} onClick={() => m.mutate('dismissed')}>Dismiss</button></form> :
+    {f.verification === 'open' ? <Can otherwise={<p className="text-ink-2">Not reviewed by an officer yet.</p>}><form className="flex flex-wrap gap-2" onSubmit={e => e.preventDefault()}><input className="input flex-1" aria-label="Investigation note" placeholder="What did you find?" value={note} onChange={e => setNote(e.target.value)} />
+      <button className="btn" disabled={note.trim().length < 5 || m.isPending} onClick={() => m.mutate('confirmed')}>Confirm</button><button className="btn" disabled={note.trim().length < 5 || m.isPending} onClick={() => m.mutate('dismissed')}>Dismiss</button></form></Can> :
       <p className="text-ink-2">{words(f.verification)} by {f.verified_by}: {f.note}</p>}</article>
 }
 

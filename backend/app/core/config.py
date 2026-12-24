@@ -19,6 +19,7 @@ class Settings(BaseSettings):
 
     secret_key: str = ""
     bootstrap_users: str = ""
+    demo_login: str = ""  # user:password of a look-only account. It is shown to everybody on the sign-in page
     session_hours: int = 10
     cors_origins: str = "http://localhost:5173"
 

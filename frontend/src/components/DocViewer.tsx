@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Copy, Download, RotateCw, ScanText, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Can } from './Can'
 import { api } from '../lib/api'
 import { label, pct } from '../lib/format'
 
@@ -36,7 +37,7 @@ export default function DocViewer({ docs, target, onSelect }: { docs: any[]; tar
       <ToolBtn name="Zoom out" onClick={() => setZoom(z => Math.max(.5, z - .25))}><ZoomOut size={15} /></ToolBtn><button className="num w-11 text-[13px] text-ink-2" title="Reset zoom" onClick={() => setZoom(1)}>{zoom * 100}%</button>
       <ToolBtn name="Zoom in" onClick={() => setZoom(z => Math.min(4, z + .25))}><ZoomIn size={15} /></ToolBtn><ToolBtn name="Rotate" onClick={() => setRot(r => (r + 90) % 360)}><RotateCw size={15} /></ToolBtn>
       <ToolBtn name="Show recognised text" on={text} onClick={() => setText(!text)}><ScanText size={15} /></ToolBtn>
-      <a className="btn btn-ghost btn-sm ml-auto !px-1.5" href={`/api/documents/${doc.id}/original`} aria-label="Download original" title="Download original"><Download size={15} /></a></div>
+      <Can><a className="btn btn-ghost btn-sm ml-auto !px-1.5" href={`/api/documents/${doc.id}/original`} aria-label="Download original" title="Download original"><Download size={15} /></a></Can></div>
     <div ref={scroller} className="min-h-[320px] flex-1 overflow-auto bg-bg p-3">
       {failed ? <p className="p-6 text-bad">This page could not be displayed.</p> :
         <div className="relative mx-auto origin-center transition-transform" style={{ width: `${zoom * 100}%`, transform: `rotate(${rot}deg)` }}>

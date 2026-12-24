@@ -57,7 +57,16 @@ def current_user(request: Request) -> dict:
     d = read_token(request.cookies.get(COOKIE, "")) or read_token(request.headers.get("authorization", "").removeprefix("Bearer "))
     if not d:
         raise HTTPException(401, "Sign in to continue")
+    if d["r"] == "viewer" and not viewer_may(request.method, request.url.path):
+        raise HTTPException(403, "The demo account can only look")
     return {"username": d["u"], "role": d["r"]}
+
+
+def viewer_may(method: str, path: str) -> bool:
+    """The demo login is public, so it reads the screens and asks the assistant. It changes nothing and takes no bulk copies."""
+    if method == "GET":
+        return not path.endswith(("/original", "/export.csv"))
+    return method == "POST" and path.endswith("/assistant")
 
 
 def supervisor(user: dict = Depends(current_user)) -> dict:

@@ -1,5 +1,11 @@
 # Starr Intelligence
 
+### [Open the live site](https://starr-chetan.indonesiacentral.cloudapp.azure.com) · [Watch the 90-second tour](docs/media/demo.mp4)
+
+Demo login, for everyone: username **`demo`**, password **`starr-demo-2026`**. It opens every screen and cannot change anything.
+
+[![A quick look at the app. Select it for the full video](docs/media/preview.webp)](docs/media/demo.mp4)
+
 AI-powered claims operations. Reads scanned health insurance claims, applies the policy wording, calculates what is payable, flags suspicious bills, and hands an officer a recommendation in which every number can be traced to a page and a clause.
 
 ```mermaid
@@ -16,7 +22,17 @@ flowchart LR
 - **A language model gives a second opinion on policy clauses**, with a quote that must match the policy word for word. It cannot change an amount.
 - **Documents stay on the server.** OCR and the language model run on our own server. No external AI service is used.
 
-> **Live demo: https://starr-chetan.indonesiacentral.cloudapp.azure.com** (officer screens need a login). It holds synthetic competition data only and runs in Azure's **Indonesia Central** region, because the student account used for it offers no region in India. **Real claims need a server in an India region.**
+> **Live demo: https://starr-chetan.indonesiacentral.cloudapp.azure.com** (sign in with the demo login above). It holds synthetic competition data only and runs in Azure's **Indonesia Central** region, because the student account used for it offers no region in India. **Real claims need a server in an India region.**
+
+## Screenshots
+
+The people, hospitals and bills in the pictures and the video are made up. They were recorded on a test copy with a stand-in core system: [scripts/demo_site.py](scripts/demo_site.py).
+
+| | |
+|---|---|
+| ![Claim page: documents, extracted values and the calculation side by side](docs/media/workspace.png) **Claim page.** Select a value to see where it was read | ![Dashboard with a line showing where every claim is](docs/media/dashboard.png) **Dashboard.** Where every claim is |
+| ![Fraud page with four alerts and the claims that share a bill](docs/media/fraud.png) **Fraud.** Four checks, each with evidence | ![Assistant answering how the amount was calculated, with sources](docs/media/assistant.png) **Assistant.** Answers from one claim, with sources |
+| ![Landing page](docs/media/landing.png) **Landing page** | ![Sign-in page with the demo login and copy buttons](docs/media/sign-in.png) **Sign in** |
 
 ## Results on the 20 gold claims
 

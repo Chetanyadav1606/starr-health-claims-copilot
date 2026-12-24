@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Columns3, Download, Plus, RefreshCw, UserPlus } fro
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Dialog, Empty, Load, Page, Pager, Select, Status, Tabs, Tag, useToast } from '../components/ui'
+import { Can } from '../components/Can'
 import { api, qs } from '../lib/api'
 import { inr, label, when } from '../lib/format'
 
@@ -35,10 +36,10 @@ function Table({ fixed = {}, tools }: { fixed?: Record<string, string>; tools?: 
     <Select label="Officer" value={p.assigned ?? ''} onChange={v => set({ assigned: v })} options={[['', 'Officer'], ['me', 'Assigned to me'], ['none', 'Unassigned'], ...(officers.data ?? []).map((o: any) => [o.username, o.username] as [string, string])]} />
     <input className="input w-28" type="number" min={0} placeholder="Min billed" aria-label="Minimum billed" defaultValue={p.min_amount} onBlur={e => set({ min_amount: e.target.value })} />
     {active && <button className="btn btn-ghost" onClick={() => { setText(''); setSp({}, { replace: true }) }}>Clear</button>}
-    <span className="ml-auto flex gap-2">{tools}<button className="btn" onClick={() => setCfg(true)}><Columns3 size={14} />Columns</button><a className="btn" href={'/api/claims/export.csv' + qs({ ...params, page: '', size: '' })}><Download size={14} />Export</a></span></div>
+    <span className="ml-auto flex gap-2">{tools}<button className="btn" onClick={() => setCfg(true)}><Columns3 size={14} />Columns</button><Can><a className="btn" href={'/api/claims/export.csv' + qs({ ...params, page: '', size: '' })}><Download size={14} />Export</a></Can></span></div>
     {p.view === 'attention' && <p className="border-b border-line bg-raised px-4 py-2 text-ink-2">Showing undecided claims with an alert, a query recommendation or a processing failure.</p>}
     {sel.size > 0 && <div className="flex flex-wrap items-center gap-2 border-b border-line bg-hover px-4 py-2"><b className="num font-medium">{sel.size} selected</b><select className="input" aria-label="Assign to officer" value="" onChange={e => bulk.mutate({ action: 'assign', officer: e.target.value })}><option value="">Assign to</option>{(officers.data ?? []).map((o: any) => <option key={o.username}>{o.username}</option>)}</select>
-      <button className="btn" onClick={() => bulk.mutate({ action: 'assign' })}><UserPlus size={14} />Assign to me</button><button className="btn" onClick={() => bulk.mutate({ action: 'reprocess' })}><RefreshCw size={14} />Reprocess</button><button className="btn btn-ghost" onClick={() => setSel(new Set())}>Clear selection</button></div>}
+      <Can><button className="btn" onClick={() => bulk.mutate({ action: 'assign' })}><UserPlus size={14} />Assign to me</button><button className="btn" onClick={() => bulk.mutate({ action: 'reprocess' })}><RefreshCw size={14} />Reprocess</button></Can><button className="btn btn-ghost" onClick={() => setSel(new Set())}>Clear selection</button></div>}
     <Load q={q} rows={10}>{(d: any) => <>{d.items.length ? <div className="overflow-x-auto"><table className="tbl"><thead><tr><th className="w-8"><input type="checkbox" aria-label="Select all on this page" checked={d.items.every((c: any) => sel.has(c.id))} onChange={e => setSel(new Set(e.target.checked ? d.items.map((c: any) => c.id) : []))} /></th>
       {[['id', 'Claim', 'id', null, false] as any, ...cols].map(([k, l, s, , r]: any) => <th key={k} className={r ? '!text-right' : ''} aria-sort={s && sort.replace('-', '') === s ? (sort[0] === '-' ? 'descending' : 'ascending') : undefined}>{s ? <button className="inline-flex items-center gap-1 hover:text-ink" onClick={() => set({ sort: sort === s ? '-' + s : s })}>{l}{sort.replace('-', '') === s && (sort[0] === '-' ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}</button> : l}</th>)}</tr></thead>
       <tbody>{d.items.map((c: any) => <tr key={c.id} className="link" onClick={() => nav(`/claims/${c.id}`)}><td onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${c.id}`} checked={sel.has(c.id)} onChange={() => { const n = new Set(sel); n.has(c.id) ? n.delete(c.id) : n.add(c.id); setSel(n) }} /></td>
@@ -49,7 +50,7 @@ function Table({ fixed = {}, tools }: { fixed?: Record<string, string>; tools?: 
 export function Claims() {
   const [sp, setSp] = useSearchParams(), open = sp.get('new') === '1'
   const toggle = (v: boolean) => { const n = new URLSearchParams(sp); v ? n.set('new', '1') : n.delete('new'); setSp(n, { replace: true }) }
-  return <Page title="Claims queue" actions={<button className="btn btn-primary" onClick={() => toggle(true)}><Plus size={15} />New claim</button>}><Table /><NewClaim open={open} close={() => toggle(false)} /></Page>
+  return <Page title="Claims queue" actions={<Can><button className="btn btn-primary" onClick={() => toggle(true)}><Plus size={15} />New claim</button></Can>}><Table /><NewClaim open={open} close={() => toggle(false)} /></Page>
 }
 export function Review() {
   const [tab, setTab] = useState('all'), d = useQuery({ queryKey: ['dashboard'], queryFn: () => api('/dashboard') })

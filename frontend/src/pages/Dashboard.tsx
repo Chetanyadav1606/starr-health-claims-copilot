@@ -5,6 +5,7 @@ import { Count } from '../components/brand'
 import { Rail } from '../components/Rail'
 import { Card, Empty, Load, Page, Status, Tag } from '../components/ui'
 import { Bars, Columns } from '../components/viz'
+import { Can } from '../components/Can'
 import { api } from '../lib/api'
 import { inr, label, lakh, pct, when, words } from '../lib/format'
 
@@ -12,7 +13,7 @@ const Stat = ({ name, value, note, to }: any) => { const b = <><p className="tex
 export default function Dashboard() {
   const q = useQuery({ queryKey: ['dashboard'], queryFn: () => api('/dashboard'), refetchInterval: 5000 }), nav = useNavigate()
   return <Load q={q} rows={12}>{(d: any) => { const c = d.counts, calculated = c.total - c.processing - c.failed, decided = c.approved + c.partial + c.rejected
-    return <Page title="Operations command centre" sub={c.processing ? `${c.processing} claims are being processed now.` : 'All received claims have been processed.'} actions={<Link className="btn btn-primary" to="/claims?new=1">New claim</Link>}>
+    return <Page title="Operations command centre" sub={c.processing ? `${c.processing} claims are being processed now.` : 'All received claims have been processed.'} actions={<Can><Link className="btn btn-primary" to="/claims?new=1">New claim</Link></Can>}>
       <section className="card overflow-hidden" aria-label="Where the claims are" data-tour="rail"><Rail stops={[
         { name: 'Received', icon: FileText, state: c.total ? 'done' : 'idle', value: <Count value={c.total} />, note: 'claims in total', to: '/claims' },
         { name: 'Being read', icon: ScanText, state: c.processing ? 'active' : c.failed ? 'bad' : c.total ? 'done' : 'idle', value: <Count value={c.processing} />, note: c.failed ? `${c.failed} failed` : c.processing ? 'in progress now' : 'none waiting', to: c.failed ? '/claims?view=attention' : '/system' },

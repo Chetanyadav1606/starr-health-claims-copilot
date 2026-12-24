@@ -226,7 +226,7 @@ def test_only_the_contract_health_and_login_are_open_to_the_public():
     import re
     from fastapi.testclient import TestClient
     from app.main import app
-    public = {"/api/health", "/api/eval/claims", "/api/eval/claims/status/{claim_id}", "/api/auth/login", "/api/auth/logout"}
+    public = {"/api/health", "/api/eval/claims", "/api/eval/claims/status/{claim_id}", "/api/auth/login", "/api/auth/logout", "/api/auth/demo"}
     anon, open_routes = TestClient(app), set()
     for path, ops in app.openapi()["paths"].items():
         for method in ops:
@@ -234,3 +234,32 @@ def test_only_the_contract_health_and_login_are_open_to_the_public():
             if r.status_code != 401:
                 open_routes.add(path)
     assert open_routes <= public
+
+
+def test_public_demo_login_can_look_and_change_nothing():
+    import re
+    from fastapi.testclient import TestClient
+    from app.main import app
+    with TestClient(app) as v:
+        d = v.get("/api/auth/demo").json()
+        assert v.post("/api/auth/login", json=d).json()["role"] == "viewer"
+        allowed = set()
+        for path, ops in app.openapi()["paths"].items():
+            if path.startswith(("/api/auth", "/api/eval/")):
+                continue
+            for method in ops:
+                r = v.request(method, re.sub(r"\{[^}]+\}", "1", path), json={} if method in ("post", "put") else None)
+                if method != "get" and r.status_code != 403:
+                    allowed.add(path)
+        assert allowed == {"/api/claims/{cid}/assistant"}
+        assert v.get("/api/claims").status_code == 200 and v.get("/api/dashboard").status_code == 200
+        assert v.get("/api/claims/export.csv").status_code == 403 and v.get("/api/documents/1/original").status_code == 403
+
+
+def test_demo_page_never_shows_an_account_that_can_act(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.core.config import get_settings
+    from app.main import app
+    with TestClient(app) as v:
+        monkeypatch.setattr(get_settings(), "demo_login", "tester:test-password-1")
+        assert v.get("/api/auth/demo").json() == {"username": None, "password": None}

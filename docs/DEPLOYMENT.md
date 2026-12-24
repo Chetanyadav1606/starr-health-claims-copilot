@@ -16,7 +16,7 @@ cp .env.example .env
 python3 -c "import secrets; print(secrets.token_urlsafe(48))"   # STARR_SECRET_KEY
 ```
 
-Also set `POSTGRES_PASSWORD` (letters and digits only), `STARR_DOMAIN`, `STARR_BOOTSTRAP_USERS` and the sandbox SOAP credentials. Leave `STARR_EVAL_ALLOW_PRIVATE_HOSTS` off.
+Also set `POSTGRES_PASSWORD` (letters and digits only), `STARR_DOMAIN`, `STARR_BOOTSTRAP_USERS` and the sandbox SOAP credentials. Leave `STARR_EVAL_ALLOW_PRIVATE_HOSTS` off. `STARR_DEMO_LOGIN` is optional: it creates a look-only account and **shows its password on the sign-in page**, so leave it empty wherever real claims are stored.
 
 5. Start, then load the claims:
 

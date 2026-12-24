@@ -2,6 +2,7 @@
 # Put a branch or tag live, keeping the running version for an instant way back. Run on the server.
 #   scripts/vm_release.sh main        build and start that version
 #   scripts/vm_release.sh --back      return to the version that ran before (about half a minute, no build)
+# Versions before commit "Public demo login" must not be started again: they would let the public demo account change claims.
 # The database is not touched. A release with a database migration needs its backup restored as well.
 set -euo pipefail
 cd "$(dirname "$0")/.."

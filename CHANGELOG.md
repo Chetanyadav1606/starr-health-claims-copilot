@@ -7,6 +7,8 @@
 - Made-up sample documents in `samples/`.
 - Public landing page at `/` with one made-up claim. The workbench starts at `/dashboard`, sign-in is at `/login`.
 - New look for sign-in, dashboard and claim workspace, with a line that shows where claims are. Rules, amounts, decisions and the evaluation API are unchanged.
+- Public demo login on the sign-in page, with copy buttons. The server lets it read and ask the assistant, and refuses every change, export and original file.
+- Screenshots and a 90-second video, made from invented claims with `scripts/demo_site.py` and `frontend/record-demo.mjs`.
 - Guided tour after the first sign-in in a browser. It can be skipped and started again.
 - Fixed: the language model wrongly disagreed on 6 fracture claims on the live server. The question for clause 3.1 is clearer, and the model server version is fixed. No amount was affected.
 - Fixed: after a restart of the language model, waiting clause readings were left until the next app start. They are now tried again.

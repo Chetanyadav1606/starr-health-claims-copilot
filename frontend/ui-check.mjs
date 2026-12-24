@@ -12,9 +12,9 @@ async function pass(tag, viewport, theme, pages) {
   const ctx = await b.newContext({ viewport }); await ctx.addInitScript(t => localStorage.setItem('theme', t), theme); await ctx.addInitScript(() => ['supervisor', 'officer1'].forEach(u => localStorage.setItem('tour-seen:' + u, '1')))
   const p = await ctx.newPage(), errs = []
   p.on('console', m => m.type() === 'error' && errs.push(m.text())); p.on('pageerror', e => errs.push(String(e)))
-  await p.goto(base + '/login'); await p.getByLabel('Username').waitFor()
+  await p.goto(base + '/login'); await p.getByLabel('Username', { exact: true }).waitFor()
   if (tag === 'desk') await p.screenshot({ path: `${out}/login.png` })
-  await p.getByLabel('Username').fill(user); await p.getByLabel('Password').fill(pw); await p.getByRole('button', { name: 'Sign in' }).click(); await p.getByRole('heading', { name: 'Operations command centre' }).waitFor()
+  await p.getByLabel('Username', { exact: true }).fill(user); await p.getByLabel('Password', { exact: true }).fill(pw); await p.getByRole('button', { name: 'Sign in' }).click(); await p.getByRole('heading', { name: 'Operations command centre' }).waitFor()
   errs.length = 0
   for (const [n, path] of pages) {
     await p.goto(base + path); await p.locator('h1').first().waitFor(); await p.waitForTimeout(900)

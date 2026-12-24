@@ -10,7 +10,7 @@ const b = await chromium.launch({ channel: process.platform === 'win32' ? 'msedg
 p.setDefaultTimeout(20000); p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()))
 let step = 'login', ok = true; const did = s => console.log('ok  ', s)
 try {
-  await p.context().addInitScript(() => ['supervisor', 'officer1'].forEach(u => localStorage.setItem('tour-seen:' + u, '1'))); await p.goto(base + '/login'); await p.getByLabel('Username').fill(user); await p.getByLabel('Password').fill(pw); await p.getByRole('button', { name: 'Sign in' }).click(); await p.getByRole('heading', { name: 'Operations command centre' }).waitFor(); errs.length = 0; did(step)
+  await p.context().addInitScript(() => ['supervisor', 'officer1'].forEach(u => localStorage.setItem('tour-seen:' + u, '1'))); await p.goto(base + '/login'); await p.getByLabel('Username', { exact: true }).fill(user); await p.getByLabel('Password', { exact: true }).fill(pw); await p.getByRole('button', { name: 'Sign in' }).click(); await p.getByRole('heading', { name: 'Operations command centre' }).waitFor(); errs.length = 0; did(step)
   step = 'upload'; await p.goto(base + '/claims'); await p.getByRole('button', { name: 'New claim' }).click()
   await p.locator('input[name=claim_id]').fill(id); await p.locator('input[name=policy_number]').fill(policy)
   await p.locator('input[type=file]').setInputFiles(readdirSync(folder).map(f => `${folder}/${f}`)); await p.locator('dialog form button.btn-primary, [role=dialog] form button.btn-primary').click()
