@@ -216,3 +216,25 @@ def test_a_disagreement_must_survive_a_second_question(monkeypatch):
         monkeypatch.setattr(reader.llm, "chat", lambda *a, **k: next(replies))
         r = reader.read_clause("5.2", text, "Diagnosis: Cataract.", False)
         assert (r["answer"], r["agrees"]) == (answer, agrees)
+
+
+def test_reader_tries_again_after_the_model_was_away(monkeypatch):
+    import queue
+    import threading
+    from app.services.policy import reader
+    calls, stop = [], threading.Event()
+
+    def review(cid):
+        calls.append(cid)
+        if len(calls) == 1:
+            raise ConnectionError
+        stop.set()
+
+    monkeypatch.setattr(reader, "_todo", queue.Queue())
+    monkeypatch.setattr(reader, "_stop", stop)
+    monkeypatch.setattr(reader, "RETRY_SECONDS", 0)
+    monkeypatch.setattr(reader, "_busy", lambda: False)
+    monkeypatch.setattr(reader, "review", review)
+    reader._todo.put("C1")
+    reader._loop()
+    assert calls == ["C1", "C1"]

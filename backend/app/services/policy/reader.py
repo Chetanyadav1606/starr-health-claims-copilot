@@ -40,6 +40,7 @@ REASON_FIRST = SYSTEM + "{" + f'{QUOTE}, "why": "<compare the diagnosis with the
 VERSION = 4  # raise when the questions change: older readings are then done again
 _todo: queue.Queue = queue.Queue()
 _stop = threading.Event()
+RETRY_SECONDS = 30
 _thread: threading.Thread | None = None
 
 
@@ -145,7 +146,9 @@ def _loop():
         try:
             review(cid)
         except ConnectionError:
-            log.warning("language model unreachable; clause reading for %s is left for the next start", cid)
+            log.warning("language model unreachable; clause reading for %s will be tried again", cid)
+            _todo.put(cid)
+            _stop.wait(RETRY_SECONDS)
         except Exception:
             log.exception("clause reading failed")
 
