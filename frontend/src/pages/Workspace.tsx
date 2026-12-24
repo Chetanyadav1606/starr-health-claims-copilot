@@ -17,7 +17,7 @@ const GROUPS: [string, [string, string][]][] = [
   ['Bill', [['bill_no', 'Bill number'], ['bill_date', 'Bill date'], ['total_billed', 'Total billed']]],
 ]
 const EDITABLE = ['patient_name', 'admission_date', 'discharge_date', 'diagnosis', 'hospital', 'procedure']
-const show = (k: string, v: any) => k === 'total_billed' ? inr(v) : k === 'room' ? `${v.label}, ${inr(v.rate)}/day${v.days ? ` × ${v.days}` : ''}` : String(v)
+const show = (k: string, v: any) => k === 'total_billed' ? inr(v) : k === 'room' ? `${v.label}, ${inr(v.rate)}/day${v.days ? ` × ${v.days}` : ''}` : k === 'treating_doctor' ? String(v).replace(/^Dr\.(?=\S)/, 'Dr. ') : String(v)
 
 export default function Workspace() {
   const { id = '' } = useParams(), qc = useQueryClient(), toast = useToast()

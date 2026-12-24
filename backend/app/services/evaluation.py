@@ -1,6 +1,7 @@
 """Scores pipeline output against the gold set. Every gold claim counts: failed or missing ones score as wrong."""
 import json
 import statistics
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -21,6 +22,10 @@ LIMITATIONS = [
 def gold() -> list[dict]:
     p = get_settings().dataset_dir / "gold_set_20.json"
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
+
+
+def change_request() -> dict:
+    return json.loads((Path(__file__).parent / "adjudication" / "change_request_eval.json").read_text(encoding="utf-8"))
 
 
 def _pct(v, q):

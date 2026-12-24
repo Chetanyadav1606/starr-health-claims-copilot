@@ -256,6 +256,12 @@ def eval_run(body: RunIn, db: Session = Depends(get_db), user: dict = Depends(cu
     return {"id": r.id}
 
 
+@router.get("/evaluation/change-request")
+def eval_change_request():
+    """Saved result of scripts/change_request_eval.py: made-up claims, before and after the rules of January 2027."""
+    return evaluation.change_request()
+
+
 @router.get("/evaluation/{rid}")
 def eval_get(rid: int, format: str = "json", db: Session = Depends(get_db)):
     r = db.get(EvalRun, rid)

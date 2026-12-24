@@ -276,6 +276,12 @@ def test_release_recalculates_only_open_claims_with_the_wrong_rule_set(c):
     assert pipeline.recalculate_outdated() == []
 
 
+def test_saved_change_request_evaluation_is_shown(c):
+    login(c)
+    d = c.get("/api/evaluation/change-request").json()
+    assert len(d["cases"]) == 9 and all((x["after"]["payable"], x["after"]["decision"], x["after"]["claim_type"]) == (x["payable"], x["decision"], x["claim_type"]) for x in d["cases"])
+
+
 def test_llm_guard():
     from app.services.llm import grounded
     assert grounded("Pay ₹16,400 [1]", "Payable ₹16,400.00 [1]") and not grounded("Pay ₹17,000", "Payable ₹16,400")

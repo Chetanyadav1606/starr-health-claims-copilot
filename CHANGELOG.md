@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1 (2026-12-24)
+
+- The Evaluation centre shows the change request M7 cases with the old and the new rules.
+- New demo video and screenshots with a day-care claim and the network co-pay.
+- Landing page explains rules by admission date.
+- Fixed: names in the fraud diagram were cut off on phones, the last column of the claims queue was cut off on laptops, and some labels in Settings were unclear.
+
 ## 1.2.0 (2026-12-24): change request M7
 
 **Why:** Starr Health approved two changes for its new policy year. They apply to claims admitted on or after 1 January 2027. Received and shipped on 24 December 2026.

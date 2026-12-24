@@ -1,0 +1,234 @@
+{
+ "summary": [
+  {
+   "set": "9 new claims",
+   "before": [
+    "6/9",
+    "3/9",
+    "₹3,589",
+    "4/9"
+   ],
+   "after": [
+    "9/9",
+    "9/9",
+    "₹0",
+    "9/9"
+   ]
+  },
+  {
+   "set": "20 gold claims",
+   "before": [
+    "20/20",
+    "20/20",
+    "₹0",
+    "20/20"
+   ],
+   "after": [
+    "20/20",
+    "20/20",
+    "₹0",
+    "20/20"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "id": "M7-1",
+   "covers": "day-care",
+   "what": "Endoscopy. The summary says day-care, discharged the next morning, room above the limit",
+   "plan": "FAMILY",
+   "network": true,
+   "admitted": "2027-01-08",
+   "decision": "approve",
+   "payable": 28000,
+   "claim_type": "daycare",
+   "working": "No room limit for day-care: 28,000 in full",
+   "before": {
+    "decision": "partial",
+    "payable": 20000,
+    "claim_type": "inpatient"
+   },
+   "after": {
+    "decision": "approve",
+    "payable": 28000,
+    "claim_type": "daycare"
+   }
+  },
+  {
+   "id": "M7-2",
+   "covers": "day-care",
+   "what": "Dialysis. Same date, nothing written about day care",
+   "plan": "SMART",
+   "network": true,
+   "admitted": "2027-02-11",
+   "decision": "approve",
+   "payable": 19900,
+   "claim_type": "daycare",
+   "working": "No room limit for day-care: 19,900 in full",
+   "before": {
+    "decision": "partial",
+    "payable": 16000,
+    "claim_type": "inpatient"
+   },
+   "after": {
+    "decision": "approve",
+    "payable": 19900,
+    "claim_type": "daycare"
+   }
+  },
+  {
+   "id": "M7-3",
+   "covers": "both",
+   "what": "Cataract day-care outside the network",
+   "plan": "SENIOR",
+   "network": false,
+   "admitted": "2027-01-15",
+   "decision": "partial",
+   "payable": 21000,
+   "claim_type": "daycare",
+   "working": "Cataract limit 30,000, then 20% + 15% limited to 30%: 30,000 x 70%",
+   "before": {
+    "decision": "partial",
+    "payable": 24000,
+    "claim_type": "inpatient"
+   },
+   "after": {
+    "decision": "partial",
+    "payable": 21000,
+    "claim_type": "daycare"
+   }
+  },
+  {
+   "id": "M7-4",
+   "covers": "non-network",
+   "what": "Typhoid, inpatient",
+   "plan": "FAMILY",
+   "network": false,
+   "admitted": "2027-01-03",
+   "decision": "partial",
+   "payable": 27795,
+   "claim_type": "inpatient",
+   "working": "32,700 x 85%",
+   "before": {
+    "decision": "approve",
+    "payable": 32700,
+    "claim_type": "inpatient"
+   },
+   "after": {
+    "decision": "partial",
+    "payable": 27795,
+    "claim_type": "inpatient"
+   }
+  },
+  {
+   "id": "M7-5",
+   "covers": "non-network",
+   "what": "The client's own example: 50,000 after deductions",
+   "plan": "SENIOR",
+   "network": false,
+   "admitted": "2027-01-10",
+   "decision": "partial",
+   "payable": 35000,
+   "claim_type": "inpatient",
+   "working": "20% + 15% = 35%, limited to 30%: 50,000 x 70%",
+   "before": {
+    "decision": "partial",
+    "payable": 40000,
+    "claim_type": "inpatient"
+   },
+   "after": {
+    "decision": "partial",
+    "payable": 35000,
+    "claim_type": "inpatient"
+   }
+  },
+  {
+   "id": "M7-6",
+   "covers": "both",
+   "what": "Chemotherapy day-care outside the network, aged 64, with a non-payable item",
+   "plan": "SMART",
+   "network": false,
+   "admitted": "2027-03-02",
+   "decision": "partial",
+   "payable": 37500,
+   "claim_type": "daycare",
+   "working": "55,000 less 5,000 non-payable, then 10% + 15%: 50,000 x 75%",
+   "before": {
+    "decision": "partial",
+    "payable": 45000,
+    "claim_type": "inpatient"
+   },
+   "after": {
+    "decision": "partial",
+    "payable": 37500,
+    "claim_type": "daycare"
+   }
+  },
+  {
+   "id": "M7-7",
+   "covers": "cut-off",
+   "what": "Day-care outside the network, admitted one day before the new rules",
+   "plan": "FAMILY",
+   "network": false,
+   "admitted": "2026-12-31",
+   "decision": "partial",
+   "payable": 20700,
+   "claim_type": "inpatient",
+   "working": "Old rules: 6,000 + 2,200 + 8,400 + 4,100",
+   "before": {
+    "decision": "partial",
+    "payable": 20700,
+    "claim_type": "inpatient"
+   },
+   "after": {
+    "decision": "partial",
+    "payable": 20700,
+    "claim_type": "inpatient"
+   }
+  },
+  {
+   "id": "M7-8",
+   "covers": "day-care",
+   "what": "Lithotripsy inside the 24-month waiting period",
+   "plan": "FAMILY",
+   "network": false,
+   "admitted": "2027-01-20",
+   "decision": "reject",
+   "payable": 0,
+   "claim_type": "daycare",
+   "working": "Clause 3.2: cover for kidney stones starts on 2028-02-01",
+   "before": {
+    "decision": "reject",
+    "payable": 0,
+    "claim_type": "inpatient"
+   },
+   "after": {
+    "decision": "reject",
+    "payable": 0,
+    "claim_type": "daycare"
+   }
+  },
+  {
+   "id": "M7-9",
+   "covers": "cut-off",
+   "what": "Inpatient inside the network, admitted on the first day of the new rules",
+   "plan": "SENIOR",
+   "network": true,
+   "admitted": "2027-01-01",
+   "decision": "partial",
+   "payable": 16000,
+   "claim_type": "inpatient",
+   "working": "10,000 + 2,000 + 8,000, then 20% co-pay as before",
+   "before": {
+    "decision": "partial",
+    "payable": 16000,
+    "claim_type": "inpatient"
+   },
+   "after": {
+    "decision": "partial",
+    "payable": 16000,
+    "claim_type": "inpatient"
+   }
+  }
+ ]
+}

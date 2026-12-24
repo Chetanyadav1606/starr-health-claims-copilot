@@ -1,6 +1,6 @@
 # Starr Intelligence
 
-### [Open the live site](https://starr-chetan.indonesiacentral.cloudapp.azure.com) · [Watch the 90-second tour](docs/media/demo.mp4)
+### [Open the live site](https://starr-chetan.indonesiacentral.cloudapp.azure.com) · [Watch the 2-minute tour](docs/media/demo.mp4)
 
 Demo login, for everyone: username **`demo`**, password **`starr-demo-2026`**. It opens every screen and cannot change anything.
 
@@ -33,6 +33,7 @@ The people, hospitals and bills in the pictures and the video are made up. They 
 | ![Claim page: documents, extracted values and the calculation side by side](docs/media/workspace.png) **Claim page.** Select a value to see where it was read | ![Dashboard with a line showing where every claim is](docs/media/dashboard.png) **Dashboard.** Where every claim is |
 | ![Fraud page with four alerts and the claims that share a bill](docs/media/fraud.png) **Fraud.** Four checks, each with evidence | ![Assistant answering how the amount was calculated, with sources](docs/media/assistant.png) **Assistant.** Answers from one claim, with sources |
 | ![Landing page](docs/media/landing.png) **Landing page** | ![Sign-in page with the demo login and copy buttons](docs/media/sign-in.png) **Sign in** |
+| ![A day-care claim with the claim type, the network status and the co-pay calculation](docs/media/daycare.png) **Day-care claim, from January 2027.** The officer sets the hospital's network status | ![Old and new rules compared on nine new claims](docs/media/new-rules.png) **Evaluation centre.** Old and new rules on nine new claims |
 
 ## Results on the 20 gold claims
 
@@ -59,8 +60,6 @@ From admission date **1 January 2027**, day-care claims have no room rent limit,
 The new claims are invented, with amounts worked out by hand: day-care, outside the network, both together, and one day before the cut-off. Each case is listed in [evals/CHANGE_REQUEST.md](evals/CHANGE_REQUEST.md).
 
 **Why claims already in the queue were safe:** the rule set is picked by the claim's admission date, not by the day it is processed. All 60 claims gave the same result before and after. Decided claims are never calculated again.
-
-![A day-care claim: the claim type, the network status and the co-pay calculation](docs/media/daycare.png)
 
 ## Run it locally
 

@@ -26,6 +26,7 @@ const glide = async (x, y) => { const [a, c] = at, k = 14; for (let i = 1; i <= 
 const click = async l => { await l.first().scrollIntoViewIfNeeded(); const r = await l.first().boundingBox(); await glide(r.x + r.width / 2, r.y + r.height / 2); await wait(180); await p.mouse.click(...at) }
 const btn = (name, o = {}) => p.getByRole('button', { name, ...o }), tab = name => p.getByRole('tab', { name })
 
+for (let i = 0; i < 90; i++) { const c = await b.newContext(), r = await c.request.post(base + '/api/auth/login', { data: { username: 'officer', password: 'officer-demo' } }), t = r.ok() ? (await (await c.request.get(base + '/api/claims?status=ready')).json()).total : 0; await c.close(); if (t >= 9) break; await wait(2000) }  // all claims read
 await p.goto(base + '/'); await p.getByRole('heading', { level: 1 }).waitFor(); await wait(400); await pointer()
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: W, maxHeight: H })
 await say('Starr Intelligence: health claims, explained to the last rupee'); await wait(6000); await pic('landing')
@@ -45,6 +46,9 @@ await click(tab('Policy')); await say('The policy clause behind each deduction')
 await click(tab('Assistant')); await click(btn('How was the payable amount calculated?')); await p.getByText('Answered from').waitFor(); await say('The assistant answers only from this claim, with sources'); await wait(3000); await pic('assistant')
 await click(tab('Decision')); await click(btn('Pay in part')); await wait(500); await say('The officer decides, not the software'); await wait(1900); await click(btn(/^Confirm/)); await click(tab('History')); const t1 = now(); await p.getByText(/Core confirmed, reference/).waitFor({ timeout: 60000 }); fast.push([t1 + .5, now()])
 await say('The core system confirms it with a reference (test copy)'); await wait(2800)
+await p.evaluate(() => { history.pushState({}, '', '/claims/DEMO-009'); dispatchEvent(new PopStateEvent('popstate')) }); await p.getByRole('heading', { name: 'DEMO-009' }).waitFor(); await say('New from January 2027: day-care claims, without a room rent limit'); await wait(3600)
+await say('Is the hospital in the network? The officer answers once per hospital'); await wait(1600); await click(btn('Outside', { exact: true })); await p.getByText('Outside the network, 15% co-pay').waitFor(); await say('20% and 15% co-pay, limited to 30% in total. The amount follows at once'); await wait(3800); await p.waitForFunction(() => !document.querySelector('[aria-live=polite].fixed')?.textContent, null, { timeout: 6000 }).catch(() => {}); await pic('daycare')
+await click(p.getByRole('link', { name: 'Evaluation centre' })); const m7 = p.getByRole('heading', { name: /New rules from 1 January/ }); await m7.waitFor(); await m7.evaluate(e => e.scrollIntoView({ block: 'start', behavior: 'smooth' })); await say('Nine new test claims: 3 right with the old rules, 9 with the new'); await wait(3600); await pic('new-rules')
 await click(p.getByRole('link', { name: 'Fraud', exact: true })); await p.getByRole('heading', { level: 1 }).waitFor(); await say('Four fraud checks, each with its evidence'); await wait(3000); await pic('fraud')
 await click(p.getByRole('link', { name: 'Audit trail' })); await p.getByRole('heading', { level: 1 }).waitFor(); await say('Every step is on record'); await wait(2300)
 await click(p.getByRole('link', { name: 'Command centre' })); await click(btn('Switch to light theme')); await say('Dark or light, desktop or phone'); await wait(2400); await pic('dashboard-light')

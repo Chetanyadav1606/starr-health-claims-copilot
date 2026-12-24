@@ -45,7 +45,7 @@ async def lifespan(app: FastAPI):
     decisions.stop()
 
 
-app = FastAPI(title="Starr Intelligence", version="1.0.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
+app = FastAPI(title="Starr Intelligence", version="1.2.1", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins.split(","), allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 

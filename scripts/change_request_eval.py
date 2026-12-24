@@ -84,6 +84,11 @@ out += ["", "People, hospitals and bills are invented. The pictures are cleaner 
 text = "\n".join(out)
 print(text)
 if "--save" in sys.argv:
+    # shown in the Evaluation centre
+    side = lambda r: {"decision": r["decision"], "payable": int(r["payable_amount"]), "claim_type": kind(r)}  # noqa: E731
+    summary = [{"set": n, "before": score(rs, "before"), "after": score(rs, "after")} for n, rs in (("9 new claims", rows), ("20 gold claims", gold)) if rs]
+    cases = [{k: r["case"][k] for k in ("id", "covers", "what", "plan", "network", "admitted", "decision", "payable", "claim_type", "working")} | {"before": side(r["before"]), "after": side(r["after"])} for r in rows]
+    (ROOT / "backend/app/services/adjudication/change_request_eval.json").write_text(json.dumps({"summary": summary, "cases": cases}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     (ROOT / "evals/CHANGE_REQUEST.md").write_text(text, encoding="utf-8", newline="\n")
 ok = all(r["after"]["payable_amount"] == r["case"]["payable"] and r["after"]["decision"] == r["case"]["decision"] and kind(r["after"]) == r["case"]["claim_type"] for r in rows + gold)
 sys.exit(0 if ok else 1)
