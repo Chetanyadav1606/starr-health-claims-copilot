@@ -9,6 +9,7 @@ const NAMES: Record<string, string> = {
   approve: 'Approve', partial: 'Partial', reject: 'Reject', query: 'Query', SMART: 'Smart Health', FAMILY: 'Family Floater', SENIOR: 'Senior Care',
   id: 'Member ID card', bill: 'Bill', discharge_summary: 'Discharge summary', prescription: 'Prescription', lab_report: 'Lab report', other: 'Other', mixed: 'Several documents', unclassified: 'Unclassified', unreadable: 'Unreadable',
   ocr: 'Reading pages', policy_lookup: 'Core lookup', extraction: 'Extraction', fraud: 'Fraud checks', adjudication: 'Adjudication', download: 'Download', queued: 'Queued', retrying: 'Waiting to retry', failed: 'Failed',
+  daycare: 'Day-care', day_care: 'Day care', network_set: 'Hospital network set', rules_updated: 'Calculated again with the rules for its admission date',
   confirmed_inconsistency: 'Confirmed inconsistency', suspicious_indicator: 'Suspicious indicator', unverified_anomaly: 'Unverified anomaly',
 }
 export const label = (s?: string | null) => NAMES[s ?? ''] ?? words(s)

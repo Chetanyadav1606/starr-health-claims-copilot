@@ -296,6 +296,18 @@ def parse_file(pages: list[PageOCR]) -> list[ParsedDoc]:
     return [parse_document(g) for g in split_file(pages)] or [parse_document(pages)]
 
 
+_NOT_DAY_CARE = re.compile(r"\b(?:not|non|no)[\s\-]+(?:an?\s+|as\s+|under\s+)?day[\s\-]*care|\bday[\s\-]*care\b[^:]{0,20}:?\s*\bno\b|\bday[\s\-]*to[\s\-]*day[\s\-]*care", re.I)
+_DAY_CARE = re.compile(r"(?<!\d)(?<!\d[\s\-])\bday[\s\-]*care", re.I)
+_GLUED = re.compile(r"(?<!sun)(?<!mon)(?<!tues)(?<!wednes)(?<!thurs)(?<!fri)(?<!satur)(?<!holi)(?<!\d)daycare")
+
+
+def says_day_care(text: str) -> bool:
+    """OCR may drop the spaces ("admittedasdaycare"), so the text is also searched without them."""
+    if _NOT_DAY_CARE.search(text):
+        return False
+    return bool(_DAY_CARE.search(text)) or any(_GLUED.search(squash(w)) for w in text.split())
+
+
 def parse_document(pages: list[PageOCR]) -> ParsedDoc:
     dtype, conf, sub = classify(pages)
     doc = ParsedDoc(dtype, conf, sub, pages=[p.page for p in pages])
@@ -344,6 +356,11 @@ def parse_document(pages: list[PageOCR]) -> ParsedDoc:
                 put(key, respace(raw), raw, c, page.page, box)
             else:
                 put(key, raw, raw, c, page.page, box)
+        if dtype == SUMMARY:
+            for row in rs:  # by row, so that "Day care:   No" is read as one statement
+                if says_day_care(" ".join(ln.text for ln in row)):
+                    ln = next((ln for ln in row if says_day_care(ln.text)), row[0])
+                    put("day_care", "Day care", ln.text, ln.conf, page.page, ln.box)
         if dtype == BILL:
             items, total, unparsed = parse_bill_table(page, continued=page is not pages[0] and "total_billed" not in f)
             doc.line_items += items

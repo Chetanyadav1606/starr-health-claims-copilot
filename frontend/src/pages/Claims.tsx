@@ -16,7 +16,7 @@ const COLS: [string, string, string | null, (c: any) => ReactNode, boolean?][] =
 ]
 const FILTERS: [string, string, [string, string][]][] = [
   ['recommendation', 'Recommendation', ['approve', 'partial', 'query', 'reject'].map(k => [k, label(k)])], ['officer_status', 'Decision', [['pending', 'Awaiting decision'], ['approved', 'Approved'], ['partial', 'Paid in part'], ['query', 'Query raised'], ['rejected', 'Rejected']]],
-  ['plan', 'Plan', ['SMART', 'FAMILY', 'SENIOR'].map(k => [k, label(k)])], ['claim_type', 'Claim type', [['medical', 'Medical'], ['surgical', 'Surgical'], ['cataract', 'Cataract']]],
+  ['plan', 'Plan', ['SMART', 'FAMILY', 'SENIOR'].map(k => [k, label(k)])], ['claim_type', 'Claim type', [['daycare', 'Day-care'], ['medical', 'Medical'], ['surgical', 'Surgical'], ['cataract', 'Cataract']]],
   ['flag', 'Fraud alert', [['any', 'Any alert'], ...['duplicate_bill', 'impossible_dates', 'total_mismatch', 'name_age_mismatch'].map(k => [k, label(k)] as [string, string])]], ['status', 'Processing', [['ready', 'Ready'], ['queued,processing', 'In progress'], ['failed', 'Failed']]], ['source', 'Source', [['dataset', 'Dataset import'], ['upload', 'Uploaded'], ['eval', 'Evaluation API']]],
 ]
 function Table({ fixed = {}, tools }: { fixed?: Record<string, string>; tools?: ReactNode }) {

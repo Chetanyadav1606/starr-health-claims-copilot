@@ -21,7 +21,7 @@ def pdf(tag: str) -> bytes:
     d = pymupdf.open(); d.new_page().insert_text((50, 50), tag); return d.tobytes(no_new_id=True)
 
 
-FILES = {"/bill.pdf": pdf("BILL"), "/summary.pdf": pdf("SUMMARY"), "/bad.pdf": pdf("BAD-TOTAL"), "/page.html": b"<html>no</html>"}
+FILES = {"/new_bill.pdf": pdf("NEW-YEAR"), "/new_summary.pdf": pdf("NEW-SUMMARY"), "/bill.pdf": pdf("BILL"), "/summary.pdf": pdf("SUMMARY"), "/bad.pdf": pdf("BAD-TOTAL"), "/page.html": b"<html>no</html>"}
 
 
 @pytest.fixture(scope="module")
@@ -42,6 +42,9 @@ def c():
     def fake_ocr(path, limit=None):
         with pymupdf.open(path) as d:
             t = d[0].get_text()
+        new = dict(adm="2027-01-05", dis="2027-01-05")
+        if "NEW" in t:
+            return summary(**new) if "SUMMARY" in t else bill(no="TST/2027/1", pharmacy="4,500.00", total="17,150.00", **new)
         return summary() if "SUMMARY" in t else bill(no="TST/2026/77777", pharmacy="4,100.00", total="99,999.00") if "BAD" in t else bill()
 
     def fake_policy(number, cid=None):
@@ -93,7 +96,8 @@ def test_contract_shape_without_login(c, web):
     c.cookies.clear()
     j = evaluate(c, "K-1", [f"{web}/bill.pdf?sig=1", f"{web}/summary.pdf"])
     assert j == {"status": "ready", "result": {"decision": "approve", "payable_amount": 16400, "fraud_flags": [], "fields": {
-        "patient_name": "Asha Iyer", "admission_date": "2026-10-04", "discharge_date": "2026-10-07", "diagnosis": "Acute appendicitis", "total_billed": 16650}}}
+        "patient_name": "Asha Iyer", "admission_date": "2026-10-04", "discharge_date": "2026-10-07", "diagnosis": "Acute appendicitis", "total_billed": 16650},
+        "claim_type": "inpatient"}}
 
 
 def test_status_url_format(c, web):
@@ -112,7 +116,7 @@ def test_same_files_under_a_new_id_are_a_resubmission_but_a_shared_bill_is_a_dup
     assert evaluate(c, "K-4", [f"{web}/bill.pdf"])["result"]["fraud_flags"] == ["duplicate_bill"]
 
 
-@pytest.mark.parametrize("cid,files,policy,network", [("F-1", ["/missing.pdf"], "P-100", True), ("F-2", ["/page.html"], "P-100", True), ("F-3", ["/bill.pdf"], "NOPE", True), ("F-4", [], "P-100", True), ("F-5", ["/bill.pdf"], "P-100", False)])
+@pytest.mark.parametrize("cid,files,policy,network", [("F-1", ["/missing.pdf"], "P-100", True), ("F-2", ["/page.html"], "P-100", True), ("F-3", ["/bill.pdf"], "NOPE", True), ("F-4", [], "P-100", True), ("F-5", ["/missing.pdf"], "P-100", False)])
 def test_failures_are_reported_not_invented(c, web, cid, files, policy, network):
     assert evaluate(c, cid, [web + f for f in files], policy, network) == {"status": "failed", "result": None}
 
@@ -121,6 +125,26 @@ def test_odd_ids_and_bad_input(c, web):
     assert evaluate(c, "a b/ü", [f"{web}/summary.pdf", f"{web}/bill.pdf"])["status"] == "ready"
     assert c.get("/api/eval/claims/status/unknown").status_code == 404
     assert c.post("/api/eval/claims", json={"claim_id": "x"}).status_code == 422
+
+
+# ---- change request M7 through the contract ----
+def test_network_false_means_outside_the_network_and_files_are_still_downloaded(c, web):
+    new = [f"{web}/new_bill.pdf", f"{web}/new_summary.pdf"]
+    outside, inside = evaluate(c, "N-1", new, network=False)["result"], evaluate(c, "N-2", new)["result"]
+    assert (outside["claim_type"], outside["payable_amount"], outside["decision"]) == ("daycare", 14365, "partial")  # 16,900 less 15%
+    assert (inside["claim_type"], inside["payable_amount"], inside["decision"]) == ("daycare", 16900, "approve")
+    assert list(outside) == ["decision", "payable_amount", "fields", "fraud_flags", "claim_type"]
+    r = evaluate(c, "N-3", [f"{web}/bill.pdf", f"{web}/summary.pdf"], network=False)["result"]  # admitted in 2026: today's rules
+    assert (r["claim_type"], r["payable_amount"]) == ("inpatient", 16400)
+    assert evaluate(c, "N-1", new)["result"]["payable_amount"] == 16900  # a changed answer is calculated again
+
+
+def test_reprocessing_keeps_the_network_answer(c, web):
+    login(c)
+    evaluate(c, "N-4", [f"{web}/new_bill.pdf"], network=False)
+    assert c.post("/api/claims/bulk", json={"ids": ["EVAL-N-4"], "action": "reprocess"}).json()["done"] == ["EVAL-N-4"]
+    r = wait(lambda: c.get("/api/eval/claims/status/N-4").json(), lambda j: j["status"] == "ready")["result"]
+    assert r["payable_amount"] == 14365
 
 
 # ---- workbench ------------------------------------------------------------------------------------------------
@@ -206,6 +230,50 @@ def test_supervisor_only_settings_and_audit_tampering_is_detected(c):
     with engine.begin() as e:
         e.execute(text("UPDATE audit_events SET reason='edited' WHERE action='override'"))
     assert c.get("/api/audit/verify").json()["intact"] is False
+
+
+def test_officer_sets_the_network_once_per_hospital(c):
+    login(c)
+    for i in ("H-1", "H-2"):
+        upload(c, i, "/new_bill.pdf", "/new_summary.pdf")
+    get = lambda i: c.get(f"/api/claims/{i}").json()  # noqa: E731
+    assert get("H-1")["adjudication"]["network"] == {"in_network": None, "used": True} and get("H-1")["claim_type"] == "daycare"
+    pay = {"action": "approve", "reason": "Checked with the hospital"}
+    assert "network" in c.post("/api/claims/H-1/decision", json=pay).json()["detail"]  # not payable while unknown
+    assert set(c.post("/api/claims/H-1/network", json={"in_network": False}).json()["recalculated"]) == {"H-1", "H-2"}
+    assert [get(i)["payable_amount"] for i in ("H-1", "H-2")] == [14365, 14365]
+    upload(c, "H-3", "/new_bill.pdf", "/new_summary.pdf")  # a later claim takes the answer from the hospital
+    assert get("H-3")["payable_amount"] == 14365 and any(i["clause"] == "1.2" and i["applies"] for i in get("H-3")["interpretations"])
+    assert c.post("/api/claims/H-1/decision", json={"action": "partial", "amount": 14365, "reason": "Outside the network"}).status_code == 200
+    assert c.post("/api/claims/H-2/network", json={"in_network": True}).json()["recalculated"].count("H-1") == 0  # decided claims stay
+    assert (get("H-1")["payable_amount"], get("H-2")["payable_amount"]) == (14365, 16900)
+    assert c.post("/api/claims/H-1/network", json={"in_network": True}).status_code == 409
+    upload(c, "H-4", "/bill.pdf", "/summary.pdf")
+    assert c.post("/api/claims/H-4/network", json={"in_network": False}).status_code == 409  # admitted in 2026
+    e = next(h for h in get("H-2")["history"] if h["action"] == "network_set")
+    assert (e["actor"], e["old"], e["new"]["in_network"], e["origin"]) == ("tester", {"in_network": False}, True, "officer")
+    assert c.get("/api/settings").json()["hospitals"][0]["in_network"] is True
+
+
+def test_demo_login_cannot_set_the_network(c):
+    c.cookies.clear()
+    c.post("/api/auth/login", json=c.get("/api/auth/demo").json())
+    assert c.post("/api/claims/H-2/network", json={"in_network": False}).status_code == 403
+
+
+def test_release_recalculates_only_open_claims_with_the_wrong_rule_set(c):
+    """What happens to the queue when the new rules go live."""
+    from app.core.db import session_scope
+    from app.models import Claim
+    login(c)
+    upload(c, "R-1", "/new_bill.pdf", "/new_summary.pdf")
+    with session_scope() as s:
+        for i in ("R-1", "H-1"):  # as if both had been calculated before the change was shipped
+            r = s.get(Claim, i)
+            r.adjudication, r.payable_amount = {**r.adjudication, "rules_version": "2026.12-base"}, 1
+    assert pipeline.recalculate_outdated() == ["R-1"]  # H-1 is decided; every 2026 claim keeps its result
+    assert c.get("/api/claims/R-1").json()["payable_amount"] == 16900 and c.get("/api/claims/H-1").json()["payable_amount"] == 1
+    assert pipeline.recalculate_outdated() == []
 
 
 def test_llm_guard():

@@ -8,10 +8,10 @@ from sqlalchemy import select
 from ..core.config import get_settings
 from ..core.db import session_scope
 from ..models import Claim, Document, FraudFlag, PolicyRecord, SoapEvent, now
-from ..services import audit
+from ..services import audit, network
 from ..services.adjudication.build import adjudicate_claim
-from ..services.adjudication.engine import jsonable
-from ..services.extraction.merge import merge
+from ..services.adjudication.engine import jsonable, rules_for
+from ..services.extraction.merge import as_date, merge
 from ..services.extraction.ocr import PageOCR, ocr_file
 from ..services.extraction.parse import parse_file
 from ..services.fraud.checks import bill_fingerprint, blocking, run_checks
@@ -128,7 +128,9 @@ def assess(cid: str, extraction: dict, member: dict) -> dict:
     t0 = time.monotonic()
     flags = run_checks(extraction, member, earlier)
     t1 = time.monotonic()
-    result = jsonable(adjudicate_claim(extraction, member, blocking(flags)))
+    with session_scope() as s:
+        in_network = network.of_claim(s, s.get(Claim, cid), extraction)
+    result = jsonable(adjudicate_claim(extraction, member, blocking(flags), in_network))
     t2 = time.monotonic()
     if member.get("stale"):
         result["review"].append("Member data comes from a stored copy because the core system was unreachable.")
@@ -155,10 +157,25 @@ def assess(cid: str, extraction: dict, member: dict) -> dict:
     for fl in flags:
         audit.record("fraud_flag_raised", claim_id=cid, origin="deterministic", new={k: fl[k] for k in ("flag", "severity", "category", "explanation", "related_claims")})
     audit.record("adjudicated", claim_id=cid, origin="deterministic", new={
-        "decision": result["decision"], "payable": result["payable_amount"], "clauses": result["clauses"], "rules_version": result["rules_version"], "summary": result["summary"]})
+        "decision": result["decision"], "payable": result["payable_amount"], "clauses": result["clauses"], "rules_version": result["rules_version"], "claim_type": result["claim_type"], "in_network": in_network, "summary": result["summary"]})
     if not cid.startswith("EVAL-"):
         reader.submit(cid)  # waits until the queue is empty, so it does not slow this claim down
     return {"fraud": t1 - t0, "adjudication": t2 - t1}
+
+
+def recalculate_outdated() -> list[str]:
+    """After a rule change: undecided claims whose stored result used another rule set than the one for their admission date.
+    Decided claims are never touched, and claims admitted before the change already have the right set."""
+    with session_scope() as s:
+        todo = [(c.id, c.extraction, c.policy_snapshot) for c in s.scalars(select(Claim).where(Claim.status == "ready", Claim.officer_status.in_(("pending", "query")), Claim.source != "eval"))
+                if c.adjudication and c.adjudication["rules_version"] != rules_for(as_date(c.extraction["fields"].get("admission_date")))["version"]]
+    for cid, x, member in todo:
+        audit.record("rules_updated", claim_id=cid)
+        try:
+            assess(cid, x, member)
+        except Exception:
+            log.exception("recalculation failed")  # one bad record must not stop the server from starting
+    return [t[0] for t in todo]
 
 
 def process(cid: str, payload: dict):
@@ -177,7 +194,7 @@ def process(cid: str, payload: dict):
 
     with session_scope() as s:
         claim = s.get(Claim, cid)
-        policy_number = claim.policy_number
+        policy_number, in_network = claim.policy_number, payload.get("network", (claim.extraction or {}).get("network"))
         docs = [(d.id, d.filename, d.path, d.sha256) for d in claim.documents]
     rejected = (payload.get("urls") or []) and read_rejected(cid)
     if not docs:
@@ -206,6 +223,8 @@ def process(cid: str, payload: dict):
     member = lookup.result()
     set_stage(cid, "extraction", 80)
     extraction = timed("extraction", merge, parsed, member)
+    if in_network is not None:  # sent with an evaluation request; kept when the claim is processed again
+        extraction["network"] = in_network
     with session_scope() as s:
         for did, first in extraction["duplicate_documents"].items():
             s.get(Document, int(did)).duplicate_of = first

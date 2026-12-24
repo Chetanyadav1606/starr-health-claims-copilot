@@ -41,6 +41,9 @@ def decide(cid: str, officer: str, role: str, action: str, amount: float | None,
             amount = 0.0
         elif action == "approve":
             amount = rec_amt if amount is None else amount
+        net = (c.adjudication or {}).get("network", {})
+        if action in ("approve", "partial") and net.get("used") and net["in_network"] is None:
+            raise DecisionError("First set whether the hospital is in Starr's network. The co-payment depends on it.")
         if amount is None:
             raise DecisionError("Enter the amount to pay")
         if amount < 0 or amount > (c.total_billed or 0):
@@ -64,13 +67,17 @@ def decide(cid: str, officer: str, role: str, action: str, amount: float | None,
     return did
 
 
+def _remark(c: Claim) -> str:
+    return ("Day-care claim. " if c.claim_type == "daycare" else "") + "Payable as per policy"
+
+
 def deliver(did: int) -> None:
     with session_scope() as s:
         d = s.get(Decision, did)
         if d.soap_state == "confirmed":
             return
         d.soap_state, d.soap_attempts = "sending", d.soap_attempts + 1
-        args = (d.claim_id, d.action, int(d.amount) if float(d.amount).is_integer() else d.amount, (d.reason or "Payable as per policy")[:250], d.request_id)
+        args = (d.claim_id, d.action, int(d.amount) if float(d.amount).is_integer() else d.amount, (d.reason or _remark(s.get(Claim, d.claim_id)))[:250], d.request_id)
     cid = args[0]
     try:
         r = client.submit_decision(*args)

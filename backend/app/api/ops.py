@@ -13,7 +13,7 @@ from ..core.config import get_settings
 from ..core.db import engine, get_db
 from ..core.security import current_user, supervisor
 from ..models import AuditEvent, Claim, Decision, EvalRun, FraudFlag, Job, Setting, SoapEvent, now
-from ..services import audit, decisions, evaluation, llm
+from ..services import audit, decisions, evaluation, llm, network
 from ..services.adjudication.engine import load_rules
 from ..services.policy.catalog import get_catalog, plan_to_dict, search_clauses
 from ..services.soap.client import SoapError
@@ -282,7 +282,7 @@ def settings(db: Session = Depends(get_db)):
             "runtime": {"environment": s.env, "database": engine.dialect.name, "core_url": s.soap_url, "core_credentials_set": pipeline.soap.configured,
                         "evaluation_endpoint": s.eval_api_enabled, "worker_threads": s.worker_threads, "ocr_engine": "PaddleOCR models on ONNX Runtime, in-process",
                         "language_model": s.llm_model if llm.enabled() else None, "language_model_host": s.llm_base_url if llm.enabled() else None, "max_file_mb": s.max_file_mb},
-            "rules": load_rules()}
+            "rules": load_rules(), "hospitals": network.register(db)}
 
 
 class SettingIn(BaseModel):

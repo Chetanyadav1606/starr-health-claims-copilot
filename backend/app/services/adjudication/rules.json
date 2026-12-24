@@ -1,10 +1,35 @@
 {
-  "version": "2026.12-base",
-  "claim_types": [
-    {"id": "cataract", "label": "Cataract surgery", "diagnosis_any": ["cataract"], "procedure_any": ["phaco", "cataract"], "sub_limit_clause": "4.3"},
-    {"id": "surgical", "label": "Inpatient surgical", "line_items_any": ["surgeon", "ot", "anaesthetist"]},
-    {"id": "medical", "label": "Inpatient medical", "default": true}
-  ],
-  "copay_rules": [],
-  "non_payable_tolerance_percent": 5
+  "versions": [
+    {
+      "version": "2026.12-base",
+      "effective_from": null,
+      "treatments": [
+        {"id": "cataract", "label": "Cataract surgery", "diagnosis_any": ["cataract"], "procedure_any": ["phaco", "cataract"], "sub_limit_clause": "4.3"},
+        {"id": "surgical", "label": "Inpatient surgical", "line_items_any": ["surgeon", "ot", "anaesthetist"]},
+        {"id": "medical", "label": "Inpatient medical", "default": true}
+      ],
+      "daycare": null,
+      "non_network_copay": null,
+      "copay_cap_percent": null,
+      "non_payable_tolerance_percent": 5
+    },
+    {
+      "version": "2027.01-M7",
+      "effective_from": "2027-01-01",
+      "daycare": {
+        "label": "Day-care",
+        "clause": "1.1",
+        "listed": {
+          "cataract surgery": ["cataract", "phaco"],
+          "dialysis": ["dialysis"],
+          "chemotherapy": ["chemotherapy"],
+          "lithotripsy": ["lithotripsy", "eswl"],
+          "tonsillectomy": ["tonsillectomy"],
+          "endoscopic procedure": ["endoscop", "colonoscop", "gastroscop", "bronchoscop", "cystoscop", "sigmoidoscop"]
+        }
+      },
+      "non_network_copay": {"percent": 15, "clause": "1.2"},
+      "copay_cap_percent": 30
+    }
+  ]
 }

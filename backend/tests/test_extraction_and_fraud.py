@@ -4,7 +4,7 @@ import pytest
 
 from app.services.extraction.merge import merge
 from app.services.extraction.ocr import Line, PageOCR
-from app.services.extraction.parse import categorise, classify, parse_document, parse_file, parse_room, respace
+from app.services.extraction.parse import categorise, classify, parse_document, parse_file, parse_room, respace, says_day_care
 from app.services.extraction.text import name_matches, parse_amount, parse_date
 from app.services.fraud.checks import bill_fingerprint, blocking, run_checks
 
@@ -51,6 +51,22 @@ def test_dates(s, v):
 def test_words_are_respaced_without_changing_letters():
     assert respace("Fractureofradius") == "Fracture of radius"
     assert respace("Zyxwvut") == "Zyxwvut"
+
+
+@pytest.mark.parametrize("s,v", [("Day care", True), ("Admitted as DAY-CARE procedure", True), ("Admittedasdaycarepatient", True), ("Seen on day care basis", True), ("Daycare", True), ("Day care: Yes", True),
+                                 ("Admitted to day care", True), ("Day care: No", False), ("Not a day-care case", False), ("Non day care", False), ("Day-to-day care explained", False), ("Mondaycare plan", False), ("5 day care", False), ("Daily care", False)])
+def test_day_care_wording(s, v):
+    assert says_day_care(s) is v
+
+
+def test_day_care_is_read_from_the_discharge_summary_with_its_place():
+    s = summary()
+    s[0].lines.append(Line("Admission type: Day-care", 0.95, [0.1, 0.5, 0.4, 0.52], 60, 900, 24))
+    f = build(bill(), s)["fields"]["day_care"]
+    assert (f["document"], f["page"], f["box"]) == ("f1", 1, [0.1, 0.5, 0.4, 0.52])
+    b = bill()
+    b[0].lines.append(Line("Day-care", 0.95, [0.1, 0.5, 0.4, 0.52], 60, 900, 24))
+    assert "day_care" not in build(b, summary())["fields"]
 
 
 def test_item_categories():

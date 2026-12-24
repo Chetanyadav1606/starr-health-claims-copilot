@@ -15,4 +15,4 @@ L = likelihood, I = impact (1 low, 3 high).
 | 9 | Clever tampering that keeps totals consistent | 2 | 3 | Duplicate and identity checks | No image-forensics check exists |
 | 11 | Language model gives a wrong reading | 3 | 1 | It cannot change amounts; quote must match the policy; compared with the rules | Officers may spend time on a false disagreement |
 | 12 | Demo server runs out of student credit or stops | 2 | 3 | Everything restarts by itself after a reboot; nightly database copy | Azure stops the server when the credit is used up; about 66 US dollars from 24 December to 21 January |
-| 10 | Change request breaks existing results | 2 | 3 | Rules are data; full tests and gold comparison run after each change | Depends on the actual request |
+| 10 | Change request breaks existing results | 2 | 3 | Rule sets by admission date; full tests and gold comparison run after each change | M7 changed none of the 60 claims |

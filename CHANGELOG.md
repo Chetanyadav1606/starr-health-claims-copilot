@@ -1,6 +1,25 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (2026-12-24): change request M7
+
+**Why:** Starr Health approved two changes for its new policy year. They apply to claims admitted on or after 1 January 2027. Received and shipped on 24 December 2026.
+
+**What changed**
+
+- Rule sets by date. `rules.json` holds one set per effective date and the admission date of the claim picks it.
+- New claim type, day-care: the discharge summary says "day care", or admission and discharge are on the same date. The room rent limit (4.1) and proportionate deduction (4.2) are not used. Non-payable items, waiting periods, the cataract sub-limit and co-pay still apply.
+- New co-pay: 15% for a hospital outside Starr's network, after all other deductions, added to the age co-pay, at most 30% in total.
+- Workbench: claim type in the queue, its filter, the claim page and the decision reason. Officers set the network status once per hospital. A claim admitted from 2027 cannot be approved for payment while it is unknown.
+- Evaluation API: the result has `claim_type`. Nothing else in the answer changed.
+- Settings show both rule sets and the hospital list.
+
+**Fixed with it:** `"network": false` in the evaluation API was read as "do not download the files". It means a hospital outside the network, so files are now downloaded either way.
+
+**Claims already in the queue:** the admission date decides, so no claim admitted in 2026 changed. At start the server calculates again only undecided claims whose stored result used the wrong rule set for their date. Decided claims are never touched. No database change was needed, so going back to the previous version stays possible.
+
+**Evaluation:** 9 new claims, payable amount correct on 3 before and 9 after. Gold set 20 of 20 before and after. See `evals/CHANGE_REQUEST.md`.
+
+## 1.1.1 (2026-12-24)
 
 - Live demo on an Azure server in Indonesia with Docker Compose: HTTPS, firewall, nightly database backup.
 - `scripts/live_check.py` checks a running server from outside. `contract_check.py --held` tests the contract without publishing any document.
@@ -34,7 +53,3 @@ Fixed while testing:
 - Audit chain reported tampering on PostgreSQL when the database session was not in UTC.
 - The assistant crashed the workspace in browsers where `scrollIntoView` returns a promise.
 - A bill scanned twice could be counted twice when OCR read one character differently.
-
-## Pending
-
-- M7 change request (new claim type and co-pay rule): waiting for the official text. Extension point: `backend/app/services/adjudication/rules.json`.

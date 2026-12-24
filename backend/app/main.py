@@ -13,7 +13,7 @@ from .core.db import SessionLocal
 from .services import decisions
 from .services.policy import reader
 from .services.policy.catalog import get_catalog
-from .workers import queue
+from .workers import pipeline, queue
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logging.getLogger("alembic").setLevel(logging.WARNING)
@@ -35,6 +35,7 @@ async def lifespan(app: FastAPI):
     get_catalog()  # fail at start-up, not on the first claim, if a policy wording cannot be read
     with SessionLocal() as db:
         auth.bootstrap(db)
+    pipeline.recalculate_outdated()
     queue.start()
     decisions.start()
     reader.start()

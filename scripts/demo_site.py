@@ -23,6 +23,8 @@ CLAIMS = [
     ("DEMO-005", "DEMO1005", B, "2026-11-19", "2026-11-14", "Pneumonia (J18.9)", "Medical management", "Single room @ Rs 5,000/day x 5", [("Room rent", 25000), ("Nursing charges", 7500), ("Pharmacy", 16300), ("Diagnostics", 9100)], {}),
     ("DEMO-006", "DEMO1006", C, "2026-11-15", "2026-11-16", "Cataract (H25.9)", "Phacoemulsification", "Single room @ Rs 4,000/day x 1", [("Room rent", 4000), ("Surgeon charges", 28000), ("OT charges", 14000), ("Pharmacy", 5200)], {}),
     ("DEMO-007", "DEMO1007", A, "2026-11-17", "2026-11-20", "Pneumonia (J18.9)", "Medical management", "Single room @ Rs 4,500/day x 3", [("Room rent", 13500), ("Nursing charges", 4200), ("Pharmacy", 11900), ("Diagnostics", 7300)], {"name": "Nitin Other", "age": 25, "sex": "M"}),
+    ("DEMO-009", "DEMO1006", C, "2027-01-05", "2027-01-05", "Cataract (H25.9)", "Phacoemulsification", "Single room @ Rs 6,500/day x 1", [("Room rent", 6500), ("Surgeon fees", 26000), ("OT charges", 12500), ("Implants", 9000)], {"day_care": True}),
+    ("DEMO-010", "DEMO1002", C, "2027-01-07", "2027-01-09", "Typhoid fever (A01.0)", "Medical management", "Single room @ Rs 4,000/day x 2", [("Room rent", 8000), ("Nursing charges", 3200), ("Pharmacy", 7400), ("Diagnostics", 5100)], {}),
 ]
 
 # Not loaded: the video uploads this one by hand
@@ -56,48 +58,28 @@ core = ThreadingHTTPServer(("127.0.0.1", 0), Core); threading.Thread(target=core
 os.environ.update({"STARR_ENV": "development", "STARR_DATABASE_URL": f"sqlite:///{(TMP / 'demo.db').as_posix()}", "STARR_DATA_DIR": str(TMP), "STARR_SOAP_URL": f"http://127.0.0.1:{core.server_port}",
                    "STARR_SOAP_USERNAME": "demo", "STARR_SOAP_PASSWORD": "demo", "STARR_SECRET_KEY": "demo", "STARR_BOOTSTRAP_USERS": "officer:officer-demo:officer", "STARR_DEMO_LOGIN": "demo:starr-demo-2026", "STARR_LLM_BASE_URL": ""})
 sys.path.insert(0, str(ROOT / "backend"))
-import pymupdf, uvicorn  # noqa: E401, E402
+import uvicorn  # noqa: E402
 from app.core.db import SessionLocal  # noqa: E402
 from app.main import app, migrate  # noqa: E402
 from app.models import Claim, now  # noqa: E402
 from app.services import audit  # noqa: E402
 from app.workers.pipeline import attach  # noqa: E402
 from app.workers.queue import enqueue  # noqa: E402
-
-
-def sheet(title, sub, rows, items=(), total=None, card=False) -> bytes:
-    """One printed page, turned slightly and saved as a picture so that it really has to be read."""
-    d = pymupdf.open(); p = d.new_page(width=520 if card else 595, height=300 if card else 700); y = 50
-    if card:
-        p.draw_rect((0, 0, 520, 62), fill=(.12, .3, .6), color=None)
-    p.insert_text((42, y - (10 if card else 0)), title, fontsize=19, fontname="hebo", color=(1, 1, 1) if card else (.08, .13, .23)); y += 34
-    if sub:
-        p.insert_text((42, y), sub, fontsize=13, fontname="hebo"); y += 28
-    for k, v in rows:
-        p.insert_text((42, y), k, fontsize=11); p.insert_text((215, y), str(v), fontsize=11.5, fontname="hebo" if card else "helv"); y += 23
-    if items:
-        y += 12
-        for i, (k, v) in enumerate([("Particulars", "Amount (Rs)"), *[(k, f"{v:,.2f}") for k, v in items], ("TOTAL", f"{total:,.2f}")]):
-            f = "hebo" if i == 0 or k == "TOTAL" else "helv"
-            p.insert_text((42, y), k, fontsize=11.5, fontname=f); p.insert_text((420, y), v, fontsize=11.5, fontname=f); p.draw_line((42, y + 7), (545, y + 7), color=(.8, .84, .9)); y += 24
-    if not card:
-        p.insert_text((42, 660), "MADE-UP DOCUMENT FOR A DEMONSTRATION", fontsize=9, color=(.6, .2, .25))
-    pix = p.get_pixmap(dpi=150, colorspace=pymupdf.csRGB)
-    return pix.tobytes("jpg", jpg_quality=88)
+from sample_docs import sheet  # noqa: E402
 
 
 def documents(i, c):
     cid, pol, hosp, adm, dis, diag, proc, room, items, ch = c
     plan, name, age, sex, born, si, _ = MEMBERS[pol]; n, a, s = ch.get("name", name), ch.get("age", age), ch.get("sex", sex)
     yield "bill.jpg", sheet(hosp, "FINAL BILL / INVOICE", [("GSTIN", "27AAAAA0000A1Z5"), ("Bill No:", ch.get("bill_no", f"DEMO/2026/{1000 + i}")), ("Bill Date:", dis), ("Patient:", n), ("Age / Sex:", f"{a} / {s}"), ("Admitted:", adm), ("Discharged:", dis), ("Room:", room)], items, ch.get("total", sum(v for _, v in items)))
-    yield "discharge_summary.jpg", sheet(hosp, "DISCHARGE SUMMARY", [("Name:", n), ("Age:", f"{a} years"), ("Sex:", s), ("IP No:", f"IP{770100 + i}"), ("Date of admission:", adm), ("Date of discharge:", dis), ("Diagnosis:", diag), ("Procedure:", proc), ("Treating doctor:", "Dr. Example"), ("Course in hospital:", "Recovered well.")])
+    yield "discharge_summary.jpg", sheet(hosp, "DISCHARGE SUMMARY", [("Name:", n), ("Age:", f"{a} years"), ("Sex:", s), ("IP No:", f"IP{770100 + i}"), ("Date of admission:", adm), ("Date of discharge:", dis), ("Diagnosis:", diag), ("Procedure:", proc), ("Treating doctor:", "Dr. Example"), *([("Type of admission:", "Day-care")] if ch.get("day_care") else []), ("Course in hospital:", "Recovered well.")])
     yield "member_id.jpg", sheet("STARR HEALTH INSURANCE", "", [("Member:", name), ("Policy No:", pol), ("Plan:", {"SMART": "Smart Health", "FAMILY": "Family Floater", "SENIOR": "Senior Care"}[plan]), ("DOB:", born), ("Sum insured:", f"Rs {si:,}")], card=True)
 
 
 if __name__ == "__main__":
     migrate()
     folder = TMP / "upload"; folder.mkdir()
-    for n, b in documents(8, BY_HAND):
+    for n, b in documents(20, BY_HAND):
         (folder / n).write_bytes(b)
     for i, c in enumerate(CLAIMS, 1):
         files = list(documents(i, c))

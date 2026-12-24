@@ -13,7 +13,7 @@ def member_from_policy(p: dict) -> Member:
                   first_policy_start=date.fromisoformat(p["first_policy_start_date"]))
 
 
-def claim_input(x: dict, fraud_flags: list[str]) -> ClaimInput:
+def claim_input(x: dict, fraud_flags: list[str], network: bool | None) -> ClaimInput:
     f = x["fields"]
     val = lambda k: f[k]["value"] if k in f else None  # noqa: E731
     dt = lambda k: date.fromisoformat(val(k)) if val(k) else None  # noqa: E731
@@ -24,11 +24,11 @@ def claim_input(x: dict, fraud_flags: list[str]) -> ClaimInput:
         room_type=room.get("room_type", "normal"), room_rate=Decimal(str(room["rate"])) if room.get("rate") else None,
         room_days=room.get("days"), total_billed=Decimal(str(tb["stated_total"])) if tb.get("stated_total") is not None else None,
         items=[{"name": i["name"], "category": i["category"], "amount": Decimal(str(i["amount"]))} for i in x["line_items"]],
-        fraud_flags=fraud_flags)
+        fraud_flags=fraud_flags, says_daycare="day_care" in f, network=network)
 
 
-def adjudicate_claim(x: dict, policy: dict, fraud_flags: list[str], rules: dict | None = None) -> dict:
+def adjudicate_claim(x: dict, policy: dict, fraud_flags: list[str], network: bool | None = None, rules: dict | None = None) -> dict:
     catalog = get_catalog()
     if policy["plan"] not in catalog:
         raise ValueError(f"no policy wording loaded for plan {policy['plan']!r}")
-    return adjudicate(claim_input(x, fraud_flags), member_from_policy(policy), catalog[policy["plan"]], rules)
+    return adjudicate(claim_input(x, fraud_flags, network), member_from_policy(policy), catalog[policy["plan"]], rules)

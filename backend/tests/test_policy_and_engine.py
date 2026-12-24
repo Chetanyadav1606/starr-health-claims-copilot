@@ -3,7 +3,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from app.services.adjudication.engine import ClaimInput, Member, adjudicate, inr, load_rules
+from app.services.adjudication.engine import ClaimInput, Member, adjudicate, inr, load_rules, rules_for
 from app.services.policy.catalog import PolicyParseError, get_catalog, load_plan, search_clauses
 
 CAT = get_catalog()
@@ -144,14 +144,80 @@ def test_deductions_reconcile_to_the_rupee():
     assert s["line_item_total"] - parts == s["final_payable"] == r["payable_amount"]
 
 
-# ---- change-request hook: claim types and co-pay rules are data --------------------------------------------
-def test_new_claim_type_and_copay_rule_need_no_code():
-    """Synthetic rule. It only proves the extension point; the official change request is not implemented yet."""
-    rules = {**load_rules(), "claim_types": [{"id": "synthetic", "label": "Synthetic", "diagnosis_any": ["malaria"]}] + load_rules()["claim_types"],
-             "copay_rules": [{"claim_types": ["synthetic"], "plans": ["FAMILY"], "percent": 15, "mode": "replace", "clause": "CR-1", "reason": "synthetic"}]}
-    r = run(claim([ROOM, PH], diagnosis="Malaria"), member(), rules)
-    assert (r["claim_type"], r["payable_amount"], r["clauses"]) == ("synthetic", 15300, ["CR-1"])
-    assert run(claim([ROOM, PH]), member(), rules)["payable_amount"] == 18000
+# ---- change request M7: rules by admission date, day-care, hospitals outside the network ----------------------
+NEW, OLD = date(2027, 1, 1), date(2026, 12, 31)
+WARD = [("room rent", "room_rent", 9000), ("nursing charges", "nursing", 3000), ("OT charges", "ot", 12000), ("pharmacy", "pharmacy", 4000)]
+
+
+def m7(items=WARD, adm=NEW, stay=0, network=True, rate=9000, days=1, diagnosis="Gastric ulcer", procedure="Endoscopy", **kw):
+    return claim(items, rate, days, diagnosis, adm, procedure=procedure, discharge=date.fromordinal(adm.toordinal() + stay), network=network, **kw)
+
+
+def test_the_admission_date_picks_the_rule_set():
+    assert [rules_for(d)["version"] for d in (None, date(2020, 1, 1), OLD, NEW, date(2027, 8, 1))] == ["2026.12-base"] * 3 + ["2027.01-M7"] * 2
+    assert load_rules()[1]["non_payable_tolerance_percent"] == load_rules()[0]["non_payable_tolerance_percent"]
+
+
+def test_cut_off_31_december_keeps_the_old_rules():
+    """Same day-care claim at a hospital outside the network, one day apart. 9,000/day against 6,000: two thirds is paid."""
+    old, new = (run(m7(adm=d, network=False, says_daycare=True), member()) for d in (OLD, NEW))
+    assert (old["claim_type"], old["payable_amount"], old["clauses"], old["rules_version"]) == ("surgical", 20000, ["4.1", "4.2"], "2026.12-base")
+    assert (new["claim_type"], new["payable_amount"], new["clauses"], new["rules_version"]) == ("daycare", 23800, ["1.2"], "2027.01-M7")
+    assert not any("network" in r or "Claim type" in r for r in old["reasons"] + old["review"])
+
+
+@pytest.mark.parametrize("stay,says,kind", [(0, False, "daycare"), (1, True, "daycare"), (0, True, "daycare"), (1, False, "surgical")])
+def test_day_care_by_wording_or_by_same_date(stay, says, kind):
+    r = run(m7(stay=stay, says_daycare=says), member())
+    assert r["claim_type"] == kind and r["payable_amount"] == (28000 if kind == "daycare" else 20000)
+    assert r["reasons"][0].startswith("Claim type: Day-care: endoscopic procedure" if kind == "daycare" else "Claim type: Inpatient")
+
+
+def test_day_care_still_has_non_payables_and_copay():
+    r = run(m7(WARD + [("gloves", "non_payable", 2000)]), member("SENIOR"))
+    assert (r["payable_amount"], r["clauses"], r["decision"]) == (22400, ["5.1", "6.1"], "partial")
+
+
+def test_day_care_still_has_the_cataract_limit():
+    r = run(m7([("surgeon fees", "surgeon", 45000), ("implants", "implants", 10000)], diagnosis="Cataract", network=False), member("SENIOR"))
+    assert r["claim_type"] == "daycare" and [s["code"] for s in r["steps"]] == ["sub_limit", "copay"]
+    assert (r["payable_amount"], r["clauses"]) == (21000, ["1.2", "4.3", "6.1"])  # 30,000 less 30%
+
+
+@pytest.mark.parametrize("dx,start,clause", [("Kidney stones", date(2025, 6, 1), "3.2"), ("Gastritis", date(2026, 12, 20), "3.1")])
+def test_day_care_still_has_waiting_periods(dx, start, clause):
+    r = run(m7(diagnosis=dx, network=False), member(start=start))
+    assert (r["decision"], r["payable_amount"], r["clauses"]) == ("reject", 0, [clause])
+
+
+def test_unlisted_day_care_and_long_stays_are_shown_to_an_officer():
+    r = run(m7(diagnosis="Dengue fever", procedure="Medical management", stay=3, says_daycare=True), member())
+    assert r["claim_type"] == "daycare" and r["payable_amount"] == 28000 and len(r["review"]) == 2
+
+
+FIFTY = [("pharmacy", "pharmacy", 50000)]
+
+
+@pytest.mark.parametrize("plan,dob,network,percent,payable", [
+    ("SENIOR", date(1955, 1, 1), False, 30, 35000),  # the example in the change request: 20 + 15, limited to 30
+    ("SENIOR", date(1955, 1, 1), True, 20, 40000), ("FAMILY", date(1985, 1, 1), False, 15, 42500), ("FAMILY", date(1985, 1, 1), True, 0, 50000),
+    ("SMART", date(1966, 1, 1), False, 25, 37500), ("SMART", date(1966, 1, 2), False, 15, 42500), ("SMART", date(1966, 1, 1), True, 10, 45000)])
+def test_copay_outside_the_network(plan, dob, network, percent, payable):
+    r = run(m7(FIFTY, stay=2, rate=None, network=network, diagnosis="Dengue fever"), member(plan, dob=dob))
+    assert (r["summary"]["copay_percent"], r["payable_amount"], r["summary"]["copay_deduction"]) == (percent, payable, 50000 - payable)
+    assert ("1.2" in r["clauses"]) == (network is False)
+
+
+def test_network_copay_comes_after_every_other_deduction():
+    # room 9,000 of which 6,000 is paid; linked charges at two thirds; gloves not payable; then 15%
+    r = run(m7(WARD + [("gloves", "non_payable", 500)], stay=1, network=False), member())
+    assert [s["code"] for s in r["steps"]] == ["non_payable", "room_rent", "proportionate", "copay"] and r["payable_amount"] == 17000
+
+
+def test_unknown_network_is_asked_not_assumed():
+    r = run(m7(FIFTY, network=None), member())
+    assert r["payable_amount"] == 50000 and r["needs_review"] and "not known" in " ".join(r["review"])
+    assert run(m7(FIFTY, adm=OLD, stay=2, rate=None, network=None, diagnosis="Dengue fever"), member())["review"] == []
 
 
 def test_indian_grouping():

@@ -13,7 +13,7 @@ import { inr, label, pct, when, words } from '../lib/format'
 
 const GROUPS: [string, [string, string][]][] = [
   ['Patient', [['patient_name', 'Name'], ['age', 'Age'], ['gender', 'Gender'], ['patient_id', 'IP number']]],
-  ['Hospital stay', [['hospital', 'Hospital'], ['admission_date', 'Admitted'], ['discharge_date', 'Discharged'], ['diagnosis', 'Diagnosis'], ['icd_code', 'ICD code'], ['procedure', 'Procedure'], ['treating_doctor', 'Doctor'], ['room', 'Room']]],
+  ['Hospital stay', [['hospital', 'Hospital'], ['admission_date', 'Admitted'], ['discharge_date', 'Discharged'], ['diagnosis', 'Diagnosis'], ['icd_code', 'ICD code'], ['procedure', 'Procedure'], ['day_care', 'Day care'], ['treating_doctor', 'Doctor'], ['room', 'Room']]],
   ['Bill', [['bill_no', 'Bill number'], ['bill_date', 'Bill date'], ['total_billed', 'Total billed']]],
 ]
 const EDITABLE = ['patient_name', 'admission_date', 'discharge_date', 'diagnosis', 'hospital', 'procedure']
@@ -59,7 +59,7 @@ function Ready({ c, redo }: any) {
   return <div className="flex h-full min-h-0 flex-col">
     <header className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-line px-4 py-2.5">
       <h1>{c.id}</h1><span>{c.patient_name}</span><span className="text-ink-2">{c.hospital}</span><span className="text-ink-2">{c.policy_number}, {label(c.plan)}</span>
-      <Status value={c.officer_status} text={c.officer_status === 'pending' ? 'Awaiting decision' : `Officer: ${label(c.officer_status)}`} />{eva && <Tag>Evaluation copy</Tag>}
+      <Tag tone={c.claim_type === 'daycare' ? 'info' : 'neutral'}>{c.adjudication.claim_type_label}</Tag><Status value={c.officer_status} text={c.officer_status === 'pending' ? 'Awaiting decision' : `Officer: ${label(c.officer_status)}`} />{eva && <Tag>Evaluation copy</Tag>}
       <span className="ml-auto flex gap-2"><Link className="btn btn-sm" to={`/adjudication/${c.id}`}>Full calculation</Link><Can><button className="btn btn-sm" onClick={redo}><RefreshCw size={13} />Reprocess</button></Can></span></header>
     {c.referenced_by.length > 0 && <p className="flex items-center gap-2 border-b border-line bg-raised px-4 py-2 text-warn"><ShieldAlert size={15} />A later claim uses this same bill: {c.referenced_by.map((r: string) => <Link key={r} className="underline" to={`/claims/${r}`}>{r}</Link>)}</p>}
     <nav className="border-b border-line px-3 py-1" aria-label="Claim progress"><Rail compact stops={claimStops(c, (p, t) => { setPane(p); if (t) setTab(t) })} /></nav>
@@ -114,9 +114,21 @@ function Recommendation({ c, openPolicy, openFraud }: any) {
     <div className="text-right"><p className="text-ink-2">Payable by policy rules</p><p className="num text-3xl font-bold tracking-tight"><Count value={a.payable_amount} format={inr} /></p></div></div>
     <ul className="space-y-1 text-ink-2">{(a.reasons.length ? a.reasons : ['The bill is payable in full']).map((r: string) => <li key={r} className="flex gap-2"><span className="mt-2 size-1 shrink-0 rounded-full bg-ink-3" />{r}</li>)}</ul>
     {c.fraud.length > 0 && <button onClick={openFraud} className="flex w-full items-start gap-2 rounded-lg border border-bad/50 px-3 py-2.5 text-left hover:bg-hover"><ShieldAlert size={16} className="mt-0.5 shrink-0 text-bad" /><span>{c.fraud[0].explanation}</span></button>}
+    {a.network?.used && <Hospital c={c} />}
     {a.review.length > 0 && <div className="rounded-lg border border-warn/50 px-3 py-2.5"><p className="font-medium text-warn">Check before deciding</p><ul className="mt-1 list-disc space-y-1 pl-4 text-ink-2">{a.review.map((r: string) => <li key={r}>{r}</li>)}</ul></div>}
     <div className="border-t border-line pt-3"><h2 className="mb-1">From billed to payable</h2><Waterfall billed={a.summary.line_item_total} steps={a.steps} payable={a.payable_amount} onClause={openPolicy} /></div>
     <dl className="border-t border-line pt-2 text-[13px]"><Fact k="Sum insured">{inr(c.policy.sum_insured)}</Fact><Fact k="Policy started">{c.policy.first_policy_start_date}</Fact><Fact k="Age at admission">{a.age_at_admission ?? '–'}</Fact><Fact k="Claim type">{a.claim_type_label}</Fact><Fact k="Rules version">{a.rules_version}</Fact></dl></div>
+}
+
+/** Whether the hospital is in Starr's network decides the 15% co-pay for admissions from 1 January 2027. */
+function Hospital({ c }: any) {
+  const qc = useQueryClient(), toast = useToast(), known = c.adjudication.network.in_network, [edit, setEdit] = useState(false)
+  const m = useMutation({ mutationFn: (in_network: boolean) => api(`/claims/${c.id}/network`, { body: { in_network } }), onSuccess: r => { const more = r.recalculated.filter((x: string) => x !== c.id).length; toast(`Saved for this hospital.${more ? ` ${more} other open claim${more === 1 ? ' was' : 's were'} calculated again.` : ''}`); setEdit(false); qc.invalidateQueries() }, onError: e => toast(e.message, true) })
+  const open = c.source !== 'eval' && ['pending', 'query'].includes(c.officer_status), ask = known === null || edit
+  return <div className={`rounded-lg border px-3 py-2.5 ${known === null ? 'border-warn/50' : 'border-line'}`}><div className="flex flex-wrap items-center justify-between gap-2">
+    <p><span className="text-ink-2">Starr network: </span><b className="font-medium">{known === null ? 'Not known for this hospital' : known ? 'In the network' : 'Outside the network, 15% co-pay'}</b></p>
+    {open && <Can>{ask ? <span className="flex gap-2"><button className="btn btn-sm" disabled={m.isPending} onClick={() => m.mutate(true)}>In network</button><button className="btn btn-sm" disabled={m.isPending} onClick={() => m.mutate(false)}>Outside</button>{edit && <button className="btn btn-sm btn-ghost" onClick={() => setEdit(false)}>Cancel</button>}</span> : <button className="btn btn-sm" onClick={() => setEdit(true)}>Change</button>}</Can>}</div>
+    <p className="mt-1 text-xs text-ink-3">{c.source === 'eval' ? 'Sent with the evaluation request.' : ask ? 'Your answer is kept for this hospital and used for its other open and later claims.' : 'Taken from the hospital list.'}</p></div>
 }
 
 function Policy({ c }: any) {

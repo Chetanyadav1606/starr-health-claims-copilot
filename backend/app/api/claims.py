@@ -14,7 +14,7 @@ from ..core.config import get_settings
 from ..core.db import get_db
 from ..core.security import current_user
 from ..models import AuditEvent, Claim, Decision, Document, User, now
-from ..services import assistant, audit, decisions
+from ..services import assistant, audit, decisions, network
 from ..services.extraction.merge import REQUIRED
 from ..services.extraction.ocr import render_pages
 from ..services.ingestion.files import FileRejected, safe_name, validate
@@ -216,6 +216,35 @@ def correct_field(cid: str, body: Correction, db: Session = Depends(get_db), use
     db.rollback()
     assess(cid, x, c.policy_snapshot)
     return {"ok": True}
+
+
+class Network(BaseModel):
+    in_network: bool
+
+
+@router.post("/claims/{cid}/network")
+def set_network(cid: str, body: Network, db: Session = Depends(get_db), user: dict = Depends(current_user)):
+    """An officer says whether the claim's hospital is in Starr's network. It is kept for the hospital, and its other
+    undecided claims under the same rule are calculated again."""
+    c = load(db, cid, ready=True)
+    if c.source == "eval" or c.officer_status not in ("pending", "query"):
+        raise HTTPException(409, "This can be set only on undecided claims")
+    if not c.adjudication.get("network", {}).get("used"):
+        raise HTTPException(409, "The network rule applies to admissions from 1 January 2027")
+    k = network.key_for(c.hospital)
+    if not k:
+        raise HTTPException(422, "Enter the hospital name first")
+    old = network.lookup(db, c.hospital)
+    network.save(db, c.hospital, body.in_network, user["username"])
+    todo = [(o.id, o.extraction, o.policy_snapshot) for o in db.scalars(select(Claim).where(Claim.status == "ready", Claim.source != "eval", Claim.officer_status.in_(("pending", "query"))))
+            if network.key_for(o.hospital) == k and (o.adjudication or {}).get("network", {}).get("used") and o.adjudication["network"]["in_network"] != body.in_network]
+    hospital = c.hospital
+    db.commit()
+    audit.record("network_set", actor=user["username"], claim_id=cid, origin="officer", old={"in_network": old["in_network"] if old else None},
+                 new={"hospital": hospital, "in_network": body.in_network, "recalculated": [t[0] for t in todo]})
+    for t in todo:
+        assess(*t)
+    return {"recalculated": [t[0] for t in todo]}
 
 
 class Ask(BaseModel):

@@ -45,6 +45,23 @@ The people, hospitals and bills in the pictures and the video are made up. They 
 
 These rules were developed while looking at the same documents, so expect lower numbers on hospital layouts not seen before. Details and the one miss: [evals/REPORT.md](evals/REPORT.md).
 
+## Change request M7, shipped 24 December 2026
+
+From admission date **1 January 2027**, day-care claims have no room rent limit, and a hospital outside Starr's network adds a 15% co-pay, up to 30% in total. Claims admitted earlier keep the old rules.
+
+| Set | Rules | Decisions | Payable exact | Mean error | Claim type |
+|---|---|---|---|---|---|
+| 9 new claims | Before (version 1.1) | 6/9 | 3/9 | ₹3,589 | 4/9 |
+| 9 new claims | After (version 1.2) | 9/9 | 9/9 | ₹0 | 9/9 |
+| 20 gold claims, all admitted in 2026 | Before (version 1.1) | 20/20 | 20/20 | ₹0 | 20/20 |
+| 20 gold claims, all admitted in 2026 | After (version 1.2) | 20/20 | 20/20 | ₹0 | 20/20 |
+
+The new claims are invented, with amounts worked out by hand: day-care, outside the network, both together, and one day before the cut-off. Each case is listed in [evals/CHANGE_REQUEST.md](evals/CHANGE_REQUEST.md).
+
+**Why claims already in the queue were safe:** the rule set is picked by the claim's admission date, not by the day it is processed. All 60 claims gave the same result before and after. Decided claims are never calculated again.
+
+![A day-care claim: the claim type, the network status and the co-pay calculation](docs/media/daycare.png)
+
 ## Run it locally
 
 Needs Python 3.12, Node 24 and the competition dataset extracted into `dataset/` (not included here).
@@ -80,7 +97,7 @@ curl https://HOST/api/eval/claims/status/X1
 # {"status":"queued|processing|ready|failed","result":null or {...}}
 ```
 
-`result` holds `decision` (approve, partial, reject, query), `payable_amount`, `fields` and `fraud_flags`. Repeating a request returns the same result; changing its files or policy number processes it again. With `network: false` nothing is downloaded, and files already held for that claim are used.
+`result` holds `decision` (approve, partial, reject, query), `payable_amount`, `fields`, `fraud_flags` and `claim_type` (inpatient, daycare). `network` says whether the hospital is in Starr's network; files are downloaded either way. Repeating a request returns the same result; changing its files or policy number processes it again.
 
 The officer API is documented at `/api/docs` on a running server.
 
@@ -90,6 +107,8 @@ The officer API is documented at `/api/docs` on a running server.
 |---|---|
 | `cd backend && pytest` | Rules, parser, fraud, SOAP client, API. Set `STARR_TEST_DATABASE_URL` to use PostgreSQL |
 | `python scripts/reader_eval.py` | Language model on 16 diagnoses with known answers, 8 of them not in the dataset |
+| `python scripts/change_request_eval.py` | Change request M7: 9 new claims and the gold set, before and after |
+| `cd frontend && node m7-check.mjs URL` | Day-care and network status in a browser, on the demo site |
 | `python scripts/run_evaluation.py` | Gold comparison of processed claims |
 | `python scripts/contract_check.py URL --files FILES_URL --claims CLM001` | Evaluation contract on a running server |
 | `cd frontend && node ui-check.mjs` | Every screen, dark, light and phone |
@@ -97,7 +116,7 @@ The officer API is documented at `/api/docs` on a running server.
 
 ## Known limits
 
-- The M7 change request is not built: it waits for the official text.
+- Starr has given no list of network hospitals. For uploaded claims an officer sets it once per hospital, and a claim admitted from 2027 cannot be paid until it is set.
 - Hindi is not read. The dataset contains none, and no claim of support is made.
 - The language model is small. Its yes or no answers are checked against the rules; its reasons can be wrong and are labelled as unchecked.
 - Prescription handwriting is shown to officers but not used in decisions.

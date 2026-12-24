@@ -16,7 +16,7 @@ PRIORITY = {
     "patient_name": [SUMMARY, BILL, ID, "other", RX],
     "age": [SUMMARY, BILL], "gender": [SUMMARY, BILL], "patient_id": [SUMMARY, BILL],
     "hospital": [BILL, SUMMARY], "admission_date": [SUMMARY, BILL], "discharge_date": [SUMMARY, BILL],
-    "diagnosis": [SUMMARY, BILL], "icd_code": [SUMMARY], "procedure": [SUMMARY], "treating_doctor": [SUMMARY],
+    "diagnosis": [SUMMARY, BILL], "icd_code": [SUMMARY], "procedure": [SUMMARY], "day_care": [SUMMARY], "treating_doctor": [SUMMARY],
     "bill_no": [BILL], "bill_date": [BILL], "room": [BILL], "total_billed": [BILL],
     "policy_number": [BILL, ID], "dob": [ID], "sum_insured": [ID], "plan": [ID],
 }

@@ -6,7 +6,7 @@ Updated 24 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 
 | What | Why |
 |---|---|
-| Official M7 text | The claim type and co-pay rule must not be guessed |
+| Starr's list of network hospitals, if there is one | Until then officers set the status once per hospital |
 | Azure portal: a budget alert, and SSH limited to your own address | Both need your Azure login. If the student credit runs out, Azure stops the server |
 
 ## Compliance checklist
@@ -21,7 +21,7 @@ Updated 24 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 | M5 Officer workbench | Complete and tested live | 15 screens in dark, light and phone; officer journey in a real browser |
 | Landing page, guided tour, judge and demo accounts | Complete and tested live | `landing-check.mjs` in dark, light, phone and reduced motion. Return to the previous version tested: 8 seconds |
 | M6 SOAP integration | Complete and tested | Real sandbox: login, lookup, submission, repeat with same RequestId, reconciliation |
-| M7 Change request | Blocked by external dependency | Rules format ready and tested with a made-up rule |
+| M7 Change request | Complete and tested | Shipped 24 December. `evals/CHANGE_REQUEST.md`: 9 of 9 new claims, gold unchanged; `m7-check.mjs` in a browser; cut-off tested on 31 December and 1 January |
 | Evaluation API | Complete and tested live | `contract_check.py --held` on 5 claims at the public address; download path tested with the made-up files in `samples/` |
 | Evaluation Centre | Complete and tested | `evals/REPORT.md` |
 | Audit trail | Complete and tested | Chain check passes on SQLite and PostgreSQL |
@@ -39,5 +39,4 @@ Updated 24 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 
 ## Next
 
-1. Build M7 when the text arrives, then rerun all tests and the gold comparison.
-2. Rehearse `docs/WALKTHROUGH.md`.
+1. Rehearse `docs/WALKTHROUGH.md`.
