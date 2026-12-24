@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Live demo on an Azure server in Indonesia with Docker Compose: HTTPS, firewall, nightly database backup.
+- `scripts/live_check.py` checks a running server from outside. `contract_check.py --held` tests the contract without publishing any document.
+- Made-up sample documents in `samples/`.
 - Package for hosts with a temporary disk: restores claims, files and policies at start and saves changes every 15 seconds, in two checked copies.
 
 ## 1.1.0 (2026-12-24)

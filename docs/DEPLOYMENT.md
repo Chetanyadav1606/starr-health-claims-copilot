@@ -1,13 +1,15 @@
 # Deployment
 
-Two packages: Docker Compose on a server in India (below), for real use; and a [Hugging Face Space](#hugging-face-space-demo) for the demo.
+One Linux server with Docker Compose. [The live demo](#the-live-demo) runs this way in Indonesia with synthetic data. **Real claims need the same setup in an India region.** An unused package for [Hugging Face](#hugging-face-space-not-used) also exists.
+
+## Install on a server
 
 One Linux server in an India region, for example AWS Mumbai (`ap-south-1`). 4 vCPU and 8 GB of memory is a sensible start. Confirm that disks and backups are in the same region.
 
 1. Point a domain (or subdomain) at the server. Open ports 80 and 443 only, plus SSH from your own address.
 2. Install Docker with the compose plugin, then copy this project to the server.
-3. Copy the competition dataset to `dataset/` on the server. It is needed for the policy wordings and for finding duplicate bills. Never put it in Git.
-4. Create `.env`:
+3. Copy the competition dataset to `dataset/` on the server. It is needed for the policy wordings and for finding duplicate bills. Never put it in Git. The app only reads it, so run `chmod -R a+rX dataset`.
+4. Create `.env`, readable only by you (`chmod 600 .env`):
 
 ```bash
 cp .env.example .env
@@ -23,25 +25,42 @@ docker compose up -d --build
 docker compose exec app python /srv/scripts/import_dataset.py
 ```
 
-6. Test from another machine. The endpoint must be able to download the files, so `--files` has to be an address the server can reach:
+6. Test from another computer that has the dataset and the same accounts in its `.env`:
 
 ```bash
-curl https://YOUR_DOMAIN/api/health
-python scripts/contract_check.py https://YOUR_DOMAIN --files FILES_URL --claims CLM001,CLM008
+python scripts/contract_check.py https://YOUR_DOMAIN --held --claims CLM001,CLM008,CLM010
+python scripts/live_check.py https://YOUR_DOMAIN
+cd frontend && node ui-check.mjs https://YOUR_DOMAIN
 ```
+
+`--held` uses the files the server already stores, so no claim document has to be published. To test downloading, send the made-up files in `samples/` by their GitHub address.
 
 ## Operating it
 
 | Task | Command |
 |---|---|
 | Logs | `docker compose logs -f app` |
-| Backup | `docker compose exec db pg_dump -U starr starr > backup.sql`, plus the `files` volume |
-| Update | `docker compose up -d --build` (migrations run on start) |
+| Backup | `scripts/vm_backup.sh` from cron: seven nightly database copies in `backups/`, on the same disk. For real use also copy them and the `files` volume elsewhere |
+| Restore | Into an empty database: `gunzip -c backups/starr-Mon.sql.gz \| docker compose exec -T db psql -U starr starr` |
+| Update | `git pull && docker compose up -d --build` (migrations run on start) |
 | More speed | Raise `STARR_WORKER_THREADS`; about one worker per 2 to 4 cores |
 
-## Hugging Face Space (demo)
+## The live demo
 
-Status: prepared, not live yet. For synthetic data only: Hugging Face does not document a server region in India.
+| | |
+|---|---|
+| Address | https://starr-chetan.indonesiacentral.cloudapp.azure.com |
+| Server | Azure Standard B2as_v2: 2 CPUs, 8 GB, 64 GB disk, Ubuntu 24.04 |
+| Region | Indonesia Central. The student account offers no India region |
+| Cost | About 66 US dollars for 24 December to 21 January at list prices: server 57, disk 5, address 3.5 |
+| Access | SSH by key only, one user, no root, fail2ban. Firewall opens 22, 80 and 443 |
+| Restart | Everything starts by itself. Data is on the server's own disk |
+
+The language model shares the two CPUs with claim processing. It has a sixteenth of the normal processor weight and waits until no claim is queued.
+
+## Hugging Face Space (not used)
+
+Prepared and rehearsed locally, never deployed, because it needs a paid plan. For synthetic data only: Hugging Face does not document a server region in India.
 
 Rules read on 24 December 2026: creating a Docker Space needs a [PRO plan](https://huggingface.co/docs/hub/spaces-overview). The basic hardware (2 vCPU, 16 GB) then has no hourly cost. It sleeps after 48 hours without a visit, any visit wakes it, and its disk is wiped at every restart.
 

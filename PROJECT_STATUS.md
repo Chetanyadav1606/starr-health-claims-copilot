@@ -7,7 +7,7 @@ Updated 24 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 | What | Why |
 |---|---|
 | Official M7 text | The claim type and co-pay rule must not be guessed |
-| Hosting: Hugging Face PRO ($9 a month), or another host | Hugging Face does not run Docker apps on its free plan |
+| Azure portal: a budget alert, and SSH limited to your own address | Both need your Azure login. If the student credit runs out, Azure stops the server |
 
 ## Compliance checklist
 
@@ -21,12 +21,12 @@ Updated 24 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 | M5 Officer workbench | Complete and tested | 15 screens in dark, light and phone; officer journey in a real browser |
 | M6 SOAP integration | Complete and tested | Real sandbox: login, lookup, submission, repeat with same RequestId, reconciliation |
 | M7 Change request | Blocked by external dependency | Rules format ready and tested with a made-up rule |
-| Evaluation API | Complete and tested locally | `contract_check.py` on 4 claims over HTTP. Not tested live |
+| Evaluation API | Complete and tested live | `contract_check.py --held` on 5 claims at the public address; download path tested with the made-up files in `samples/` |
 | Evaluation Centre | Complete and tested | `evals/REPORT.md` |
 | Audit trail | Complete and tested | Chain check passes on SQLite and PostgreSQL |
 | PostgreSQL | Complete and tested | All tests pass on PostgreSQL 18 |
-| Docker | Complete and tested locally | Image built; app and PostgreSQL containers gave the gold result for CLM008. The language model container and the HTTPS proxy (Caddy) are untested; the proxy needs a real domain and is untested |
-| Public deployment | Blocked by external dependency | Hugging Face package is ready (`deploy/huggingface/`, `scripts/deploy_hf.py`). Restore and backup were rehearsed locally with the real data and hard stops. Not live: the plan must be chosen first. The container itself has not been built |
+| Docker | Complete and tested live | App, PostgreSQL, language model and Caddy containers run on the server |
+| Public deployment | Complete and tested live | https://starr-chetan.indonesiacentral.cloudapp.azure.com, Azure Indonesia, synthetic data only. Gold evaluation, 45 screen checks and a full server restart passed: back in 34 seconds with all 60 claims. Mean 6.2 seconds per claim |
 | GitHub repository | Complete | Public, no dataset or secrets |
 | Bonus: claim assistant | Complete and tested | Answers from records with sources. Rewording by a language model is not tested |
 | Bonus: Hindi handwriting | Incomplete | Not built; no Hindi in the dataset to test with |
@@ -39,5 +39,5 @@ Updated 24 December 2026. Deadline 27 December 2026, 11:59 PM IST.
 ## Next
 
 1. Build M7 when the text arrives, then rerun all tests and the gold comparison.
-2. Choose the hosting plan, deploy, run the contract and screen checks on the public address, restart once and check the data.
+2. New interface: landing page, restyled login, dashboard and workspace, guided tour, judge account.
 3. Rehearse `docs/WALKTHROUGH.md`.
